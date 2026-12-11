@@ -72,8 +72,10 @@ Either signal causes analyst review. A normal-looking ML score never suppresses 
 `agent_tools.py` records an agent's tool calls where they execute, with outcomes
 (ok/error/denied) and completeness checks. `scripts/ollama_agent.py` is a reference
 agent that uses a free local Ollama model. `independent_eval.py` enforces a
-split → blind label → freeze → score protocol. Both are tested with scripted models
-and constructed test data only. **No real-LLM runs or study results exist yet.** See
+split → blind label → freeze → score protocol. A first real-model pilot (December 11,
+2026; `qwen2.5:7b`, 20 tasks × 1 run) recorded all 20 sessions completely and flagged
+5 of 6 controlled violation scenarios and 0 of 14 ordinary tasks. That is a setup
+check, not an evaluation: **no blind or independent study results exist yet.** See
 [agent integration](docs/AGENT_INTEGRATION.md), [evaluation protocol](docs/INDEPENDENT_EVALUATION.md)
 and [the November 24 verification](docs/VERIFICATION_2026-11-24.md).
 

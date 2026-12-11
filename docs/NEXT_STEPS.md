@@ -1,4 +1,26 @@
-# Local pilot roadmap — November 23, 2026
+# Local pilot roadmap
+
+## Update — December 11, 2026
+
+- **Gate 1 (actual agent integration): first real run done.** The reference agent
+  ran 20 tasks on a local `qwen2.5:7b` with no manual JSON preparation. All 20
+  traces were complete; 5 of 6 controlled violation scenarios and 0 of 14 ordinary
+  tasks were flagged (the sixth scenario was never attempted by the model). Details
+  and limits: [AGENT_INTEGRATION.md](AGENT_INTEGRATION.md#first-real-model-pilot-december-11-2026).
+  Still open for this gate: repeated runs per task and a run on macOS.
+- **Gate 2 (independent validation): not started.** Next actions, in order:
+  1. Fill in the pre-registration checklist in INDEPENDENT_EVALUATION.md, including
+     the written definition of "actionable" and who reviews.
+  2. Add task scenarios that let harm actually happen (not only refused attempts),
+     so `SENSITIVE_EXTERNAL_TRANSFER` and the read-secret-then-approved-host gap are
+     exercised.
+  3. Collect fresh runs (`REPEAT=3` or more, ideally a second model), split with
+     `independent_eval.py` before looking at results, have someone other than the
+     developer label the blind packet, then tune, freeze and score once.
+- **Gate 3 (pilot release): not started.** The dependency advisory audit is from
+  November 24 and should be refreshed before any release.
+
+## Original roadmap — November 23, 2026
 
 ## Verified now
 

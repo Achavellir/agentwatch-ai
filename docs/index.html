@@ -289,7 +289,7 @@ python scripts/check_installed.py</code></pre>
 
 <section class="page" data-route="agents" data-title="Agent integration">
   <h1>Agent integration</h1>
-  <p class="note warn">In development. This code is not in v0.3.0 and has been tested only with a scripted stand-in model, not a real LLM.</p>
+  <p class="note warn">In development. This code is not in v0.3.0. It has been run once with a real local model (qwen2.5:7b, 20-task pilot, December 11, 2026) as a setup check; no independent evaluation results exist yet.</p>
   <p class="lead">Record a tool call where it actually runs, with its outcome, and let your application decide what is approved.</p>
   <pre><code><span class="c"># agent_tools.py (unreleased)</span>
 from agent_tools import PathPolicy, ToolRecorder
