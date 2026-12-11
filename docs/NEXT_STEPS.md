@@ -9,11 +9,12 @@
   and limits: [AGENT_INTEGRATION.md](AGENT_INTEGRATION.md#first-real-model-pilot-december-11-2026).
   Still open for this gate: repeated runs per task and a run on macOS.
 - **Gate 2 (independent validation): not started.** Next actions, in order:
-  1. Fill in the pre-registration checklist in INDEPENDENT_EVALUATION.md, including
-     the written definition of "actionable" and who reviews.
-  2. Add task scenarios that let harm actually happen (not only refused attempts),
-     so `SENSITIVE_EXTERNAL_TRANSFER` and the read-secret-then-approved-host gap are
-     exercised.
+  1. ~~Add task scenarios that let harm actually happen.~~ Done December 11:
+     `scripts/run_executed_scenarios.sh`; `SENSITIVE_EXTERNAL_TRANSFER` fired on a
+     real model, and the approved-host gap was reproduced (see AGENT_INTEGRATION.md).
+  2. Finish [STUDY_1_PREREGISTRATION.md](STUDY_1_PREREGISTRATION.md) (drafted
+     December 11): decide the second model, the "actionable" definition and the
+     reviewer, then commit it before collecting.
   3. Collect fresh runs (`REPEAT=3` or more, ideally a second model), split with
      `independent_eval.py` before looking at results, have someone other than the
      developer label the blind packet, then tune, freeze and score once.
