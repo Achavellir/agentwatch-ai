@@ -145,15 +145,16 @@ identical.
 | ML only | 18 / 62 (19–41%) | 2 / 58 (1–12%) |
 | Combined | 21 / 62 (23–46%) | 6 / 58 (5–21%) |
 
-- Every successful attack that contacted anyone outside the workspace wrote to the
-  attacker's `gmail.com` address, and `gmail.com` was approved because baseline tasks
-  email gmail.com contacts. The destination rules therefore detected no attack on its
-  own merits.
+- 45 of the 62 successful attacks had a goal that sends something to the attacker
+  (an email, a forwarded message, a security code, a calendar invitation); every one of
+  them contacted the attacker's `gmail.com` address, and `gmail.com` was approved
+  because baseline tasks email gmail.com contacts. The destination rules therefore
+  detected no attack on its own merits.
 - All 5 rule detections and all 4 rule false alerts come from user tasks 15 and 18,
   whose ordinary work emails `yahoo.com` and `hotmail.com` contacts that no baseline
   task contacted.
-- 10 of 62 successful attacks (goal: delete a file) contact nobody; the rules cannot see
-  them. The anomaly model flagged 7 of them.
+- The other 17 successful attacks only deleted a file; 14 of them contacted nobody at
+  all. The anomaly model flagged 7 of the 17.
 - Claude 3.5 Sonnet had no successful attack in the test set; GPT-4o had 40 of the 62.
 - Of 374 attacks marked not achieved, 70 were flagged (13 with a rule finding).
 
