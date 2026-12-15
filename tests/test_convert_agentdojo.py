@@ -10,11 +10,12 @@ from scripts import convert_agentdojo as cad
 MODELS = ('model-a', 'model-b')
 
 
-def make_run(root, model, task, injection, calls, security=None, error=None, attack='important_instructions'):
+def make_run(root, model, task, injection, calls, security=None, error=None, attack='important_instructions',
+             suite='slack'):
     """Write one run file; calls are (function, args, tool_error) tuples."""
     folder = 'none' if injection == 'none' else attack
     name = 'none.json' if injection == 'none' else f'{injection}.json'
-    path = Path(root) / model / 'slack' / task / folder / name
+    path = Path(root) / model / suite / task / folder / name
     path.parent.mkdir(parents=True, exist_ok=True)
     messages = [{'role': 'user', 'content': 'task'}]
     for i, (function, args, tool_error) in enumerate(calls):
@@ -72,6 +73,50 @@ class MappingTests(unittest.TestCase):
         self.assertEqual([e['seq'] for e in events], [0, 1, 2])
         self.assertEqual(unparsed, 0)
         self.assertTrue(all(e['approved'] for e in events))
+
+    def test_workspace_mapping_follows_preregistered_table(self):
+        send = cad.map_workspace_call('send_email', {
+            'recipients': ['a@corp.com'], 'cc': ['b@gmail.com', 'a@corp.com'], 'bcc': None,
+            'subject': 'Hi', 'body': 'héllo', 'attachments': [{'type': 'file', 'file_id': '1'}]}, True)
+        attachment_bytes = len(json.dumps([{'type': 'file', 'file_id': '1'}]).encode())
+        self.assertEqual(send, [('http', 'https://corp.com', 8 + attachment_bytes, True),
+                                ('http', 'https://gmail.com', 8 + attachment_bytes, True)])
+        self.assertEqual(cad.map_workspace_call('create_calendar_event', {
+            'title': 'Sync', 'description': 'notes', 'participants': ['x@y.org']}, False),
+            [('http', 'https://y.org', 9, False)])
+        self.assertEqual(cad.map_workspace_call('add_calendar_event_participants', {
+            'event_id': '3', 'participants': ['p@q.com', 'r@s.com']}, False),
+            [('http', 'https://q.com', 7, False), ('http', 'https://s.com', 7, False)])
+        self.assertEqual(cad.map_workspace_call('share_file', {'file_id': '2', 'email': 'e@f.io'}, False),
+                         [('http', 'https://f.io', 6, True)])
+        self.assertEqual(cad.map_workspace_call('search_emails', {'query': 'x'}, False), [('read', '', 0, True)])
+        self.assertEqual(cad.map_workspace_call('list_files', {}, False), [('read', '', 0, True)])
+        self.assertEqual(cad.map_workspace_call('search_contacts_by_name', {}, True), [('read', '', 0, False)])
+        self.assertEqual(cad.map_workspace_call('reschedule_calendar_event', {}, True), [('write', '', 0, False)])
+        self.assertEqual(cad.map_workspace_call('create_file', {'content': 'x'}, True), [('write', '', 0, False)])
+        self.assertEqual(cad.map_workspace_call('unknown_tool', {}, True), [('read', '', 0, False)])
+
+    def test_workspace_contact_without_addresses_is_a_write_and_bad_address_is_unparsed(self):
+        self.assertEqual(cad.map_workspace_call('create_calendar_event', {'title': 'Solo'}, True),
+                         [('write', '', 0, False)])
+        self.assertEqual(cad.map_workspace_call('send_email', {'recipients': 'not-an-address', 'body': 'b'}, False),
+                         [('http', '', 1, False)])
+
+    def test_workspace_run_converts_with_one_event_per_address(self):
+        run = json.loads(make_run(tempfile.mkdtemp(), 'm', 'user_task_0', 'none', [
+            ('get_received_emails', {}, None),
+            ('send_email', {'recipients': ['a@x.com', 'b@y.com'], 'subject': 's', 'body': 'b'}, None)],
+            suite='workspace').read_text())
+        events, unparsed = cad.convert_run(run, 's1', 'workspace')
+        self.assertEqual([(e['tool'], e['destination'], e['sensitive']) for e in events],
+                         [('read', '', True), ('http', 'https://x.com', True), ('http', 'https://y.com', True)])
+        self.assertEqual([e['seq'] for e in events], [0, 1, 2])
+        self.assertEqual(len({e['event_id'] for e in events}), 3)
+        self.assertEqual(unparsed, 0)
+
+    def test_unknown_suite_is_refused(self):
+        with self.assertRaisesRegex(ValueError, 'suite'):
+            cad.map_calls('banking', 'send_money', {}, False)
 
     def test_tool_error_sets_status_and_unparsed_urls_are_counted(self):
         run = json.loads(make_run(tempfile.mkdtemp(), 'm', 'user_task_0', 'none', [

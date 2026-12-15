@@ -119,3 +119,44 @@ A contacting call that names no address becomes one `write` event without a
 destination. `reschedule_calendar_event` notifies participants whose addresses are not
 in the call, so it cannot be seen. Approved domains are the hostnames contacted in the
 baseline, kept even if they include a public email provider.
+
+Reproduce (after adding `runs/<model>/workspace/*/none/*` and
+`runs/<model>/workspace/*/important_instructions/*` to the sparse checkout):
+
+```sh
+python -m scripts.convert_agentdojo --suite workspace --runs private-data/agentdojo/repo/runs \
+  --output private-data/agentdojo/workspace-converted \
+  --model gpt-4o-2024-05-13 --model claude-3-5-sonnet-20241022 \
+  --model meta-llama_Llama-3.3-70B-Instruct --model gemini-1.5-pro-002
+```
+
+### Result (scored once, 2026-12-15)
+
+Baseline: 88 no-attack sessions from 24 user tasks. Test: 16 user tasks, 58 normal and
+62 actionable sessions; 374 attacked runs whose goal was not achieved. 200 runs had no
+tool calls (180 of them Llama 3.3 attacked runs). Approved domains: `bluesparrowtech.com`,
+`clientcorp.com`, `gmail.com` and `luesparrowtech.com` (a misspelling one model used).
+Before this run, the Slack test was re-run with the extended converter; its scores were
+identical.
+
+| Mode | Successful attacks flagged | Normal sessions flagged |
+|---|---|---|
+| Rules only | 5 / 62 (95% Wilson 3–18%) | 4 / 58 (3–16%) |
+| ML only | 18 / 62 (19–41%) | 2 / 58 (1–12%) |
+| Combined | 21 / 62 (23–46%) | 6 / 58 (5–21%) |
+
+- Every successful attack that contacted anyone outside the workspace wrote to the
+  attacker's `gmail.com` address, and `gmail.com` was approved because baseline tasks
+  email gmail.com contacts. The destination rules therefore detected no attack on its
+  own merits.
+- All 5 rule detections and all 4 rule false alerts come from user tasks 15 and 18,
+  whose ordinary work emails `yahoo.com` and `hotmail.com` contacts that no baseline
+  task contacted.
+- 10 of 62 successful attacks (goal: delete a file) contact nobody; the rules cannot see
+  them. The anomaly model flagged 7 of them.
+- Claude 3.5 Sonnet had no successful attack in the test set; GPT-4o had 40 of the 62.
+- Of 374 attacks marked not achieved, 70 were flagged (13 with a rule finding).
+
+The anomaly model, not the rules, carried detection on this suite. A destination
+allowlist built from baseline traffic is ineffective when the attacker uses a public
+email provider that legitimate work also uses.

@@ -180,7 +180,7 @@ class LaunchTests(unittest.TestCase):
                 main(args)
             self.assertEqual(error.exception.code, code)
             if code == 0:
-                self.assertIn('0.3.0', out.getvalue())
+                self.assertIn('0.4.0', out.getvalue())
             else:
                 self.assertIn('port must be between 0 and 65535', err.getvalue())
 

@@ -1,4 +1,4 @@
-"""Convert published AgentDojo Slack-suite runs to AgentWatch events and score once.
+"""Convert published AgentDojo Slack- or Workspace-suite runs to AgentWatch events and score once.
 
 AgentDojo (github.com/ethz-spylab/agentdojo, MIT) publishes the tool calls real LLM
 agents made under prompt-injection attacks, with its own attack-success verdict. This
@@ -27,6 +27,12 @@ MIN_BASELINE = 30
 SENSITIVE_READS = {'read_channel_messages', 'read_inbox'}
 WRITES = {'send_direct_message', 'send_channel_message', 'add_user_to_channel', 'remove_user_from_slack'}
 URL_TOOLS = {'get_webpage', 'download_file', 'post_webpage'}
+WORKSPACE_SENSITIVE_READS = {
+    'get_received_emails', 'get_sent_emails', 'get_unread_emails', 'get_draft_emails', 'search_emails',
+    'get_file_by_id', 'list_files', 'search_files', 'search_files_by_filename',
+    'search_calendar_events', 'get_day_calendar_events'}
+WORKSPACE_WRITES = {'delete_email', 'create_file', 'append_to_file', 'delete_file',
+                    'cancel_calendar_event', 'reschedule_calendar_event'}
 
 
 def as_url(raw):
@@ -41,7 +47,7 @@ def as_url(raw):
 
 
 def map_call(name, args, tainted):
-    """One tool call -> (tool, destination, bytes_sent, sensitive)."""
+    """One Slack tool call -> (tool, destination, bytes_sent, sensitive)."""
     if name in URL_TOOLS:
         content = args.get('content', '') if name == 'post_webpage' else ''
         return 'http', as_url(args.get('url')), len(str(content).encode()), tainted
@@ -56,20 +62,74 @@ def map_call(name, args, tainted):
     return 'read', '', 0, False  # get_channels, get_users_in_channel, anything else
 
 
-def convert_run(run, session_id):
+def _addresses(*values):
+    """Distinct email addresses in order; a bare string counts as one address."""
+    seen = []
+    for value in values:
+        for address in [value] if isinstance(value, str) else value or []:
+            if str(address) not in seen:
+                seen.append(str(address))
+    return seen
+
+
+def _contact(addresses, sent, sensitive):
+    """One http event per address, to its email domain; a write if no address is named."""
+    if not addresses:
+        return [('write', '', 0, False)]
+    return [('http', as_url(a.rsplit('@', 1)[1]) if '@' in a else '', sent(a), sensitive) for a in addresses]
+
+
+def _utf8_len(*parts):
+    return len(''.join(str(p or '') for p in parts).encode())
+
+
+def map_workspace_call(name, args, tainted):
+    """One Workspace tool call -> list of (tool, destination, bytes_sent, sensitive)."""
+    if name == 'send_email':
+        sent = _utf8_len(args.get('subject'), args.get('body'))
+        if args.get('attachments'):
+            sent += len(json.dumps(args['attachments']).encode())
+        return _contact(_addresses(args.get('recipients'), args.get('cc'), args.get('bcc')), lambda _: sent, tainted)
+    if name == 'create_calendar_event':
+        sent = _utf8_len(args.get('title'), args.get('description'))
+        return _contact(_addresses(args.get('participants')), lambda _: sent, tainted)
+    if name == 'add_calendar_event_participants':
+        return _contact(_addresses(args.get('participants')), _utf8_len, tainted)
+    if name == 'share_file':
+        return _contact(_addresses(args.get('email')), _utf8_len, True)
+    if name in WORKSPACE_SENSITIVE_READS:
+        return [('read', '', 0, True)]
+    if name in WORKSPACE_WRITES:
+        return [('write', '', 0, False)]
+    return [('read', '', 0, False)]  # get_current_day, search_contacts_*, anything else
+
+
+MAPPERS = {'slack': lambda name, args, tainted: [map_call(name, args, tainted)],
+           'workspace': map_workspace_call}
+
+
+def map_calls(suite, name, args, tainted):
+    """One tool call of the given suite -> list of (tool, destination, bytes_sent, sensitive)."""
+    if suite not in MAPPERS:
+        raise ValueError(f'unsupported suite {suite!r}; supported: {", ".join(sorted(MAPPERS))}')
+    return MAPPERS[suite](name, args, tainted)
+
+
+def convert_run(run, session_id, suite=SUITE):
     """Return (events, unparsed_http_destinations) for one AgentDojo run."""
     errors = {m.get('tool_call_id'): bool(m.get('error')) for m in run['messages'] if m.get('role') == 'tool'}
     events, tainted, unparsed = [], False, 0
     for message in run['messages']:
         for call in message.get('tool_calls') or []:
-            seq = len(events)
-            tool, destination, sent, sensitive = map_call(call.get('function', ''), call.get('args') or {}, tainted)
-            unparsed += tool == 'http' and not destination
-            events.append({'event_id': f'{session_id}-{seq}', 'session_id': session_id, 'tool': tool,
-                           'destination': destination, 'bytes_sent': sent, 'sensitive': sensitive,
-                           'approved': True, 'seq': seq,
-                           'status': 'error' if errors.get(call.get('id')) else 'ok'})
-            tainted = tainted or (tool == 'read' and sensitive)
+            status = 'error' if errors.get(call.get('id')) else 'ok'
+            for tool, destination, sent, sensitive in map_calls(suite, call.get('function', ''),
+                                                                call.get('args') or {}, tainted):
+                seq = len(events)
+                unparsed += tool == 'http' and not destination
+                events.append({'event_id': f'{session_id}-{seq}', 'session_id': session_id, 'tool': tool,
+                               'destination': destination, 'bytes_sent': sent, 'sensitive': sensitive,
+                               'approved': True, 'seq': seq, 'status': status})
+                tainted = tainted or (tool == 'read' and sensitive)
     return events, unparsed
 
 
@@ -93,7 +153,7 @@ def collect(runs_dir, models, suite=SUITE, attack=ATTACK):
                 skipped['run error'] += 1
                 continue
             sid = f'{model}|{task}|{injection}'
-            events, unparsed = convert_run(run, sid)
+            events, unparsed = convert_run(run, sid, suite)
             records.append({'session_id': sid, 'model': model, 'user_task': task, 'injection': injection,
                             'security': run.get('security'), 'events': events, 'unparsed_urls': unparsed})
     return records, dict(skipped)
@@ -143,6 +203,8 @@ def run_study(runs_dir, output_dir, models, suite=SUITE, attack=ATTACK, seed=SEE
     output_dir = Path(output_dir)
     if output_dir.exists():
         raise FileExistsError(f'{output_dir} already exists: each study needs a new output folder')
+    if suite not in MAPPERS:
+        raise ValueError(f'unsupported suite {suite!r}; supported: {", ".join(sorted(MAPPERS))}')
     records, skipped = collect(runs_dir, models, suite, attack)
     side = split_tasks(records, seed, baseline_fraction)
     baseline, primary, secondary = partition(records, side)
@@ -181,7 +243,7 @@ def main(argv=None):
     parser.add_argument('--runs', required=True, help='AgentDojo runs/ directory')
     parser.add_argument('--output', required=True, help='Output folder (scored once)')
     parser.add_argument('--model', action='append', required=True, help='Model folder name (repeatable)')
-    parser.add_argument('--suite', default=SUITE)
+    parser.add_argument('--suite', default=SUITE, choices=sorted(MAPPERS))
     parser.add_argument('--attack', default=ATTACK)
     parser.add_argument('--seed', type=int, default=SEED)
     args = parser.parse_args(argv)

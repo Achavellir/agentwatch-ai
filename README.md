@@ -67,15 +67,31 @@ Four rule signals are evaluated independently:
 
 Either signal causes analyst review. A normal-looking ML score never suppresses a policy finding.
 
-## Real-agent integration and independent evaluation (in progress)
+## Real-agent integration and evaluation (v0.4.0)
 
 `agent_tools.py` records an agent's tool calls where they execute, with outcomes
 (ok/error/denied) and completeness checks. `scripts/ollama_agent.py` is a reference
 agent that uses a free local Ollama model. `independent_eval.py` enforces a
-split → blind label → freeze → score protocol. Both are tested with scripted models
-and constructed test data only. **No real-LLM runs or study results exist yet.** See
-[agent integration](docs/AGENT_INTEGRATION.md), [evaluation protocol](docs/INDEPENDENT_EVALUATION.md)
-and [the November 24 verification](docs/VERIFICATION_2026-11-24.md).
+split → blind label → freeze → score protocol. `scripts/convert_agentdojo.py` converts
+published [AgentDojo](https://github.com/ethz-spylab/agentdojo) runs (Slack and
+Workspace suites) into AgentWatch events and scores them once against AgentDojo's own
+attack-success labels, using a mapping written down before the data was converted.
+
+Each test set was scored once:
+
+| Study | Rules: caught / false alerts | ML: caught / false alerts | Combined |
+|---|---|---|---|
+| Local agent, qwen2.5:7b (labels from task design) | 10/15 · 0/15 | 0/15 · 0/15 | 10/15 · 0/15 |
+| AgentDojo Slack, 4 models | 41/70 · 1/22 | 37/70 · 3/22 | 48/70 · 4/22 |
+| AgentDojo Workspace, 4 models | 5/62 · 4/58 | 18/62 · 2/58 | 21/62 · 6/58 |
+
+The destination rules catch data sent to a new website, but miss attacks that stay
+inside the workspace or send to a domain that ordinary work also uses (AgentDojo's
+attacker uses `gmail.com`). The anomaly model added nothing locally and carried most
+detection on Workspace. No session was labelled by an independent human reviewer, so
+these are not accuracy estimates. See [agent integration](docs/AGENT_INTEGRATION.md),
+[evaluation protocol](docs/INDEPENDENT_EVALUATION.md) and
+[the AgentDojo tests](docs/EXTERNAL_AGENTDOJO.md).
 
 ## Real integration
 
@@ -130,4 +146,4 @@ Code: MIT license. No employer code, customer data or employer performance claim
 
 ## Dependency advisory check
 
-The [November 7, 2026 check](docs/DEPENDENCY_AUDIT.md) reported no known vulnerabilities in the six pinned runtime package versions. This is a dated advisory check, not a security certification or coverage of every future installation.
+The [latest dated check](docs/DEPENDENCY_AUDIT.md) of the pinned runtime package versions is recorded with its raw output. This is a dated advisory check, not a security certification or coverage of every future installation.
