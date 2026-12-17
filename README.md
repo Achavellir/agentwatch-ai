@@ -93,6 +93,11 @@ these are not accuracy estimates. See [agent integration](docs/AGENT_INTEGRATION
 [evaluation protocol](docs/INDEPENDENT_EVALUATION.md) and
 [the AgentDojo tests](docs/EXTERNAL_AGENTDOJO.md).
 
+A separate December 11 pilot (`qwen2.5:7b`, 20 tasks × 1 run) recorded all 20
+sessions completely, and `scripts/run_executed_scenarios.sh` adds scenarios in which
+harm actually happens against a contained local sink; see
+[agent integration](docs/AGENT_INTEGRATION.md).
+
 ## Real integration
 
 For a real public-site request with automatic metadata recording and two policy
