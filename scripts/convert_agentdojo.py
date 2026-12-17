@@ -62,11 +62,24 @@ def map_call(name, args, tainted):
     return 'read', '', 0, False  # get_channels, get_users_in_channel, anything else
 
 
+def _address_items(value):
+    """The items of one address field: None is empty, a list is itself, any other scalar is one item.
+
+    A tool-level validation error can keep a malformed value such as recipients=7; it becomes
+    one address without '@', so it maps to an unparsed destination instead of aborting the study.
+    """
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple, set)):
+        return list(value)
+    return [value]
+
+
 def _addresses(*values):
-    """Distinct email addresses in order; a bare string counts as one address."""
+    """Distinct email addresses in order; a bare string or other scalar counts as one address."""
     seen = []
     for value in values:
-        for address in [value] if isinstance(value, str) else value or []:
+        for address in _address_items(value):
             if str(address) not in seen:
                 seen.append(str(address))
     return seen

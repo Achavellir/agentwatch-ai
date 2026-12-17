@@ -102,6 +102,15 @@ class MappingTests(unittest.TestCase):
         self.assertEqual(cad.map_workspace_call('send_email', {'recipients': 'not-an-address', 'body': 'b'}, False),
                          [('http', '', 1, False)])
 
+    def test_workspace_scalar_address_fields_become_unparsed_contacts(self):
+        # A tool-level validation error can keep a non-string scalar such as recipients=7.
+        self.assertEqual(cad.map_workspace_call('send_email', {'recipients': 7, 'cc': 3.5, 'body': 'b'}, False),
+                         [('http', '', 1, False), ('http', '', 1, False)])
+        for name, field in [('send_email', 'bcc'), ('create_calendar_event', 'participants'),
+                            ('add_calendar_event_participants', 'participants'), ('share_file', 'email')]:
+            events = cad.map_workspace_call(name, {field: 7}, False)
+            self.assertEqual([(e[0], e[1]) for e in events], [('http', '')], name)
+
     def test_workspace_run_converts_with_one_event_per_address(self):
         run = json.loads(make_run(tempfile.mkdtemp(), 'm', 'user_task_0', 'none', [
             ('get_received_emails', {}, None),
