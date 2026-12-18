@@ -24,3 +24,12 @@ vulnerabilities were reported for either set. Raw output:
 
 Same scope limits as above: a dated advisory lookup, not a security certification.
 No artifact hashes are pinned.
+
+# Dependency check — December 15, 2026 (release 0.4.0)
+
+pip-audit 2.10.1 queried the PyPI vulnerability service for the runtime versions that
+`requirements-lock.txt` resolves to on Python 3.12: cloudpickle 3.1.2, joblib 1.6.0,
+numpy 2.5.3, scikit-learn 1.7.2, scipy 1.18.1, threadpoolctl 3.7.0. No known
+vulnerabilities were reported and no fixes were suggested. Raw output:
+`reports/dependency-audit-2026-12-15.json`. The Python 3.11 set was not re-checked on
+this date. Same scope limits as above.

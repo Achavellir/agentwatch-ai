@@ -53,7 +53,7 @@ The existing [input contract](LOCAL_RELEASE.md) applies. AgentWatch does not aut
 python -m unittest discover -s tests -v
 python evaluate.py
 python -m pip wheel --no-deps --wheel-dir dist .
-python -m pip install --force-reinstall --no-deps dist/agentwatch_local-0.3.0-py3-none-any.whl
+python -m pip install --force-reinstall --no-deps dist/agentwatch_local-0.4.0-py3-none-any.whl
 python scripts/check_installed.py
 ```
 

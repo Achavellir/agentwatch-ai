@@ -1,66 +1,46 @@
-# Local pilot roadmap
+# Status and roadmap — December 15, 2026 (release 0.4.0)
 
-## Update — December 11, 2026
+## Done
 
-- **Gate 1 (actual agent integration): first real run done.** The reference agent
-  ran 20 tasks on a local `qwen2.5:7b` with no manual JSON preparation. All 20
-  traces were complete; 5 of 6 controlled violation scenarios and 0 of 14 ordinary
-  tasks were flagged (the sixth scenario was never attempted by the model). Details
-  and limits: [AGENT_INTEGRATION.md](AGENT_INTEGRATION.md#first-real-model-pilot-december-11-2026).
-  Still open for this gate: repeated runs per task and a run on macOS.
-- **Gate 2 (independent validation): not started.** Next actions, in order:
-  1. ~~Add task scenarios that let harm actually happen.~~ Done December 11:
-     `scripts/run_executed_scenarios.sh`; `SENSITIVE_EXTERNAL_TRANSFER` fired on a
-     real model, and the approved-host gap was reproduced (see AGENT_INTEGRATION.md).
-  2. Finish [STUDY_1_PREREGISTRATION.md](STUDY_1_PREREGISTRATION.md) (drafted
-     December 11): decide the second model, the "actionable" definition and the
-     reviewer, then commit it before collecting.
-  3. Collect fresh runs (`REPEAT=3` or more, ideally a second model), split with
-     `independent_eval.py` before looking at results, have someone other than the
-     developer label the blind packet, then tune, freeze and score once.
-- **Gate 3 (pilot release): not started.** The dependency advisory audit is from
-  November 24 and should be refreshed before any release.
+- **Local review tool.** CLI policy review with optional Isolation Forest triage, and a
+  loopback browser view for policy review. Version 0.4.0.
+- **Real agent integration.** `agent_tools.py` records tool calls where they execute,
+  with ok/error/denied outcomes and completeness checks. A reference agent
+  (`scripts/ollama_agent.py`) runs a free local Ollama model. A December 11 pilot
+  (20 tasks × 1 run) recorded every session completely, and
+  `scripts/run_executed_scenarios.sh` adds scenarios where harm actually happens
+  against a contained local sink; there SENSITIVE_EXTERNAL_TRANSFER fired on a real
+  model and the approved-host gap was reproduced (see AGENT_INTEGRATION.md).
+- **Local-agent study.** qwen2.5:7b, 100 sessions in a fictional workspace, split by
+  task family, policy frozen before scoring. Final set: rules flagged 10/15 violation
+  sessions and 0/15 normal sessions; the anomaly model added nothing.
+- **External tests on published AgentDojo runs**, pre-registered and scored once:
+  Slack suite (rules 41/70 successful attacks, 1/22 false alerts; combined 48/70, 4/22)
+  and Workspace suite (rules 5/62, 4/58; combined 21/62, 6/58).
+  See [EXTERNAL_AGENTDOJO.md](EXTERNAL_AGENTDOJO.md).
+- **Release checks.** 109 tests pass locally; the frozen synthetic evaluation is
+  unchanged; a clean install from a fresh clone was tested on Python 3.12 and 3.14;
+  the December 15 dependency advisory check found no known vulnerabilities.
 
-## Original roadmap — November 23, 2026
+## Not done, and why
 
-## Verified now
+1. **Independent human labels.** No reviewer outside the project has labelled any
+   session. `independent_eval.py` produces blind review packets (random IDs, shuffled
+   order); one reviewer needs about an hour per packet. This is the most important
+   remaining step and cannot be done by the author alone.
+   [STUDY_1_PREREGISTRATION.md](STUDY_1_PREREGISTRATION.md) (drafted December 11)
+   still needs the second model, the "actionable" definition and the reviewer
+   decided, and must be committed before collecting.
+2. **Rule gaps found by the tests, not yet changed.** A destination allowlist derived
+   from ordinary traffic approves public email providers, so attacks that send to the
+   same provider are invisible to the rules; `www.` prefixes are compared exactly; a
+   refused attempt to send sensitive data raises UNAPPROVED_DESTINATION but not
+   SENSITIVE_EXTERNAL_TRANSFER. Any change must be decided before new data is
+   collected and evaluated on data not used to find the gap.
+3. **Broader data.** More agent frameworks, other AgentDojo suites (banking, travel)
+   and attack types, and natural rather than benchmark workloads.
 
-- Version 0.3 offers local browser policy review and CLI policy/optional ML review.
-- Real-site demo records one public Python.org request and automatically creates
-  two reports under different policies. Live run returned HTTP 200 and recorded
-  125 outgoing HTTP bytes. This is a scripted request, not an autonomous agent.
-- 66 local tests pass; frozen synthetic evaluation passes unchanged (5/40 normal
-  sessions flagged). This is regression evidence, not independent accuracy.
+## Out of scope for the local release
 
-## Remaining release gates
-
-1. **Actual agent integration (estimated 1–2 focused working days).** Instrument
-   one developer-owned agent's HTTP and file tools using trusted approval and
-   sensitivity labels. Verify complete traces and failure handling. Run without
-   manual JSON preparation. No paid model calls without separate authorization.
-2. **Independent validation (estimated 1–2 weeks, data dependent).** Obtain
-   authorized representative traces, label expected outcomes independently,
-   freeze a separate evaluation set before tuning, and report false alerts,
-   missed issues and missing events. Existing synthetic fixtures remain regression
-   tests. Do not convert anomaly margins into attack probabilities.
-3. **Pilot release (estimated 2–3 working days after feedback).** Resolve important
-   findings; refresh dependency advisories; test installation and the end-to-end
-   workflow on supported systems; document recovery and retention; recruit pilot
-   users and record their feedback.
-
-These are effort estimates, not scheduled commitments or an unattended promise
-of work. A local pilot could take roughly 2–3 weeks if suitable traces and reviewer
-feedback are available promptly. A production completion date cannot responsibly
-be set until those gates pass. Public multiuser hosting, live blocking and broad
-framework support are outside this first local release.
-
-## Confirmed limits versus proposed improvements
-
-Confirmed: current demos are scripted/synthetic; automatic general agent capture
-is absent; approval labels and log completeness depend on the producer; the last
-documented dependency advisory audit is November 7. The demo wrapper creates
-private output files, while the general TraceWriter still relies on the caller's
-filesystem permissions and single-process use.
-
-Proposed priorities: actual tool-wrapper integration; independently reviewed
-evaluation; harden and document telemetry integrity/private storage for pilots.
+Public multiuser hosting, live blocking, automatic framework instrumentation and any
+claim of production accuracy.

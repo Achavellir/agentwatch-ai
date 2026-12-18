@@ -67,5 +67,5 @@ with create_server(0) as server:
     assert result.returncode == 0, result.stderr
     result = subprocess.run([ui, '--version'], cwd=work, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
-    assert '0.3.0' in result.stdout
+    assert '0.4.0' in result.stdout
     print('Installed browser assets and policy review passed')

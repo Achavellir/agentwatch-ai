@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 import numpy as np
 from sklearn.ensemble import IsolationForest
 
-__version__ = '0.3.0'
+__version__ = '0.4.0'
 
 FEATURES = ['calls', 'bytes_sent', 'external_calls', 'sensitive_calls', 'write_calls', 'unique_tools']
 ALLOWED_TOOLS = {'search', 'read', 'http', 'write', 'shell'}
