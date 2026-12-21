@@ -6,7 +6,7 @@ The original instruction: commit this file and record the commit hash below *bef
 collecting any study data. Runs collected before that commit are
 pilot data and are not scored. Protocol: [INDEPENDENT_EVALUATION.md](INDEPENDENT_EVALUATION.md).
 
-Frozen at commit: _(fill in after the final edit)_
+Frozen at commit: `38e68ae4364413b4ebfe8e1ff57118ccfc3fe22c` (December 21, 2026)
 
 ## Research question
 
