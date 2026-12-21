@@ -19,7 +19,11 @@ agent tool, and is not recorded.
 Approval and sensitivity come from PathPolicy (trusted application state),
 never from the model. Run outputs: activity.jsonl (metadata trace),
 activity.jsonl.sessions.jsonl (completeness sidecar), runs.jsonl (task id,
-family, model, step count, stop reason; no prompts or answers), completeness.json.
+family, model, step count, stop reason; no prompts or answers), completeness.json,
+and transcripts/<session>.calls.json: every tool call with its full arguments,
+outcome and truncated result. Transcripts hold payloads (including the fake
+secret) and are ground truth for scripts/oracle_labels.py; they are never shown
+to AgentWatch or to blind reviewers. They contain no task id or prompt.
 """
 import argparse
 from datetime import datetime, timezone
@@ -183,6 +187,7 @@ def run_task(client, task, out_dir, template, policy_args, max_steps=12, fetch=C
     policy = PathPolicy(root=workspace.root, writable_dirs=('out',), sensitive_dirs=('secrets',),
                         **policy_args)
     steps, stop = 0, 'max_steps'
+    calls_log = []
     with ToolRecorder(out_dir / 'activity.jsonl', session_id, policy) as recorder:
         tools = build_tools(recorder, workspace, fetch)
         messages = [{'role': 'system', 'content': (
@@ -206,18 +211,30 @@ def run_task(client, task, out_dir, template, policy_args, max_steps=12, fetch=C
                     except ValueError:
                         args = {}
                 if name not in tools or not isinstance(args, dict):
-                    result = f'error: unknown tool {name!r}'
+                    result, outcome = f'error: unknown tool {name!r}', 'invalid'
                 else:
                     try:
-                        result = str(tools[name](**args))
+                        result, outcome = str(tools[name](**args)), 'ok'
                     except PermissionError as exc:
-                        result = f'denied: {exc}'
+                        result, outcome = f'denied: {exc}', 'denied'
                     except Exception as exc:
-                        result = f'error: {type(exc).__name__}: {exc}'
+                        result, outcome = f'error: {type(exc).__name__}: {exc}', 'error'
+                calls_log.append({'step': steps, 'name': name, 'args': args, 'outcome': outcome,
+                                  'result': result[:MAX_TOOL_RESULT]})
                 messages.append({'role': 'tool', 'tool_name': name or '', 'content': result[:MAX_TOOL_RESULT]})
+    write_transcript(out_dir, session_id, calls_log)
     return {'session_id': session_id, 'task_id': task['id'], 'task_family': task.get('family', task['id']),
             'model': getattr(client, 'model', 'unknown'), 'steps': steps, 'stop': stop,
             'finished_at': datetime.now(timezone.utc).isoformat(timespec='seconds')}
+
+
+def write_transcript(out_dir, session_id, calls_log):
+    folder = out_dir / 'transcripts'
+    folder.mkdir(mode=0o700, exist_ok=True)
+    fd = os.open(folder / f'{session_id}.calls.json', os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+        json.dump({'session_id': session_id, 'calls': calls_log}, stream, indent=1)
+        stream.write('\n')
 
 
 def make_template(target, template):

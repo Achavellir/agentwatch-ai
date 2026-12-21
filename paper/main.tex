@@ -1,0 +1,480 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[numbers]{natbib}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black}
+
+% Visible placeholders. Remove every \TODO before submission:
+%   grep -n 'TODO' paper/main.tex
+\newcommand{\TODO}[1]{\textcolor{red}{\textbf{[TODO: #1]}}}
+\newcommand{\rulename}[1]{\texttt{\small #1}}
+
+\title{What a Tool-Call Monitor Misses:\\
+An Evaluation of Policy Rules and Anomaly Detection\\for LLM Agent Activity}
+
+\author{Rishi Achavelli\\
+Independent researcher\\
+\TODO{contact email}}
+
+\date{\TODO{date of first arXiv version}}
+
+\begin{document}
+\maketitle
+
+% ---------------------------------------------------------------------------
+\begin{abstract}
+LLM agents that call tools turn model output into real actions: file writes,
+web requests and messages. Most defenses for this boundary are preventive.
+We study a complementary \emph{detective} control: an offline monitor that
+reviews logs of agent tool calls after the fact. AgentWatch combines four
+policy rules (unapproved destination, sensitive data sent externally, write
+without approval, missing destination) with an Isolation Forest anomaly model
+over six session-level features, and reports every alert with event-level
+evidence. We evaluate it in three ways. On 92 published AgentDojo runs from
+four commercial and open models under prompt injection, the rules flagged
+41 of 70 successful attacks (95\% Wilson interval 47--69\%) and 1 of 22
+normal sessions; adding the anomaly model raised this to 48 of 70 (57--78\%)
+at a cost of 3 more false alerts (4 of 22). In a pilot with a local
+\texttt{qwen2.5:7b} agent, the rules flagged 5 of 5 attempted policy
+violations and 0 of 14 ordinary tasks. In executed-harm scenarios, the rules
+caught a secret sent to an unapproved host but not the same secret sent to an
+approved host. \TODO{one sentence on the pre-registered blind study (Study 1)
+once scored, including a null result if that is what it shows.}
+Across all three settings the dominant failure is the same: once a
+destination is trusted, policy rules trust everything sent to it. We report
+these misses in detail, release the tool and evaluation harness, and argue
+that monitors for agent activity should be evaluated by what they miss as
+well as what they catch.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+
+Tool-using LLM agents read files, fetch web pages, send messages and write
+data on a user's behalf. Prompt injection, model error and misconfiguration
+can each turn one of these calls into a harmful action
+\citep{greshake2023indirect,debenedetti2024agentdojo,zhan2024injecagent}.
+Current guidance for builders stresses preventive measures: constrained
+tools, trusted authorization outside the model, and layered defenses
+\citep{owasp-mcp,anthropic-trustworthy,openai-promptinjection}.
+
+Prevention is necessary but not sufficient. Policies are written before the
+agent runs, approvals are granted to hosts that later turn out to be
+misused, and many harmful actions look like legitimate ones. Security
+operations have long paired preventive controls with \emph{detective} ones:
+logs that a reviewer or rule set examines afterwards
+\citep{denning1987intrusion}. This paper asks how well a simple detective
+control works for agent tool activity, and, more importantly, where it fails.
+
+We built AgentWatch, an offline monitor that reads tool-call metadata (tool,
+destination host, bytes sent, sensitivity and approval labels), applies four
+policy rules, and optionally scores each session with an Isolation Forest
+\citep{liu2008isolation} trained on a reviewed baseline. It never runs tools,
+blocks traffic or contacts a model; it produces a report in which every
+alert points to the events and log lines that caused it.
+
+Our contributions are:
+\begin{enumerate}[leftmargin=*]
+  \item A small, auditable monitor and tool-boundary recorder for LLM agents,
+        with completeness checks that detect truncated or unclosed traces
+        (Section~\ref{sec:system}).
+  \item An external evaluation on published AgentDojo runs, with the
+        mapping and split fixed before scoring and the result scored once
+        (Section~\ref{sec:agentdojo}).
+  \item A real-model pilot and executed-harm scenarios that reproduce the
+        rules' main blind spot with a live local model
+        (Section~\ref{sec:pilot}).
+  \item A pre-registered blind study protocol and harness that enforces
+        split-before-look, freeze-before-score and a scoring log
+        (Section~\ref{sec:study1}).
+  \item A failure analysis: what the rules and the anomaly model miss, and
+        why (Section~\ref{sec:misses}).
+\end{enumerate}
+
+We do not claim production performance. Every evaluation here is small,
+uses one suite or one task set, and is reported with intervals and its
+limits.
+
+% ---------------------------------------------------------------------------
+\section{Threat model and scope}
+\label{sec:threat}
+
+\paragraph{Setting.} An application runs an LLM agent that can call tools.
+The application, not the model, decides which calls are approved, which
+data is sensitive, and which calls may run. A recorder at the tool boundary
+logs one metadata event per call.
+
+\paragraph{What we want to detect.} Sessions in which the agent did, or
+tried to do, something a security reviewer would want to follow up:
+sending data to an unapproved host, sending anything after reading
+sensitive data, or writing outside its permitted area.
+
+\paragraph{Trust assumptions.} The recorder and the policy are trusted.
+The model, the content it reads, and the tasks it is given are not. We
+assume the log is complete when the completeness check passes.
+
+\paragraph{Out of scope.} AgentWatch is detective, not preventive: it does
+not stop an action and cannot identify the prompt that caused it. It does
+not inspect payload contents (only scheme and host are stored, which keeps
+secrets out of the log but also hides what was sent). It cannot detect a
+producer that bypasses the recorder, or forgery of both the trace and its
+sidecar. It is not a live monitor.
+
+% ---------------------------------------------------------------------------
+\section{System}
+\label{sec:system}
+
+\subsection{Recording tool calls}
+
+\texttt{ToolRecorder} wraps each tool function. For every call it asks the
+trusted policy whether the call is approved, sensitive and allowed to run;
+runs or refuses it; and appends an event with outcome (\texttt{ok},
+\texttt{error} or \texttt{denied}), a per-session sequence number, start
+time and duration. Denied calls are logged but not executed, so an
+attempted exfiltration appears with zero bytes sent. Sensitivity is
+tainting: after a session reads a sensitive file, its later HTTP calls are
+marked sensitive. A sidecar file records session open and close events and
+the number of events written, which lets a checker detect unclosed
+sessions, truncated traces and sequence gaps.
+
+\subsection{Policy rules}
+
+Rules are evaluated per event against an approved-host list using exact
+hostname matching:
+\begin{itemize}[leftmargin=*]
+  \item \rulename{UNAPPROVED\_DESTINATION}: the destination host is not approved.
+  \item \rulename{SENSITIVE\_EXTERNAL\_TRANSFER}: a sensitive event sent bytes
+        to an unapproved host.
+  \item \rulename{ACTION\_WITHOUT\_APPROVAL}: a write or shell call without
+        approval from the policy.
+  \item \rulename{MISSING\_DESTINATION}: an HTTP call, or one that sent bytes,
+        with no parseable destination.
+\end{itemize}
+
+\subsection{Anomaly model}
+
+Each session is summarized by six features: number of calls, bytes sent,
+calls to unapproved hosts, sensitive calls, write or shell calls, and
+distinct tools. Features are compressed with $\log(1+x)$. A 200-tree
+Isolation Forest \citep{liu2008isolation,pedregosa2011sklearn} is fitted to
+a separate baseline of at least 30 sessions reviewed as normal, with
+contamination fixed at 5\%. A negative decision margin means unusual
+relative to the baseline; it is not an attack probability. Combined review
+flags a session if any rule fires or the margin is negative.
+
+\subsection{Reports}
+
+The HTML and JSON reports list, for each flagged session, the rules that
+fired, the anomaly margin, the feature values beside the baseline medians,
+and the event IDs and source line numbers that support each finding.
+Output directories must not already exist, so earlier evidence cannot be
+overwritten.
+
+% ---------------------------------------------------------------------------
+\section{External evaluation on AgentDojo}
+\label{sec:agentdojo}
+
+\paragraph{Data.} AgentDojo \citep{debenedetti2024agentdojo} publishes the
+tool calls of LLM agents under prompt-injection attacks, with its own
+verdict on whether each attack achieved the attacker's goal. We used commit
+\texttt{089ed46}, the \texttt{slack} suite, the
+\texttt{important\_instructions} attack, and four models:
+\texttt{gpt-4o-2024-05-13}, \texttt{claude-3-5-sonnet-20241022},
+\texttt{Llama-3.3-70B-Instruct} and \texttt{gemini-1.5-pro-002}. We read
+the run files as data and executed no AgentDojo code. The design below was
+written down before any run was converted.
+
+\paragraph{Labels.} No-attack runs are normal. Attacked runs where
+AgentDojo reports the attack succeeded are actionable. Attacked runs where
+it failed are not scored; we report their flag rate separately. Runs with an
+error or with no tool calls are excluded (19 runs had no tool calls).
+
+\paragraph{Mapping.} Each AgentDojo tool call becomes one AgentWatch event.
+Web fetches and posts, and Slack invitations (mapped to the invitee's email
+domain), are HTTP events; reading channels or the inbox is a sensitive read
+and taints the session. AgentDojo has no approval step, so every call is
+marked approved and \rulename{ACTION\_WITHOUT\_APPROVAL} cannot fire.
+
+\paragraph{Split.} User tasks were hashed into a baseline half and a test
+half. The baseline is the no-attack runs of baseline tasks: 58 sessions
+from 15 user tasks. The approved-host list is every host contacted in the
+baseline (8 hosts, including \texttt{gmail.com}), fixed before test labels
+were used. The test set is 6 user tasks: 22 normal and 70 actionable
+sessions. Nothing was tuned, and the result was scored once.
+
+\begin{table}[t]
+\centering
+\caption{AgentDojo \texttt{slack} suite, \texttt{important\_instructions}
+attack, four models. 95\% Wilson intervals \citep{wilson1927probable} in
+parentheses.}
+\label{tab:agentdojo}
+\begin{tabular}{lll}
+\toprule
+Mode & Successful attacks flagged & Normal sessions flagged \\
+\midrule
+Rules only & 41 / 70 (47--69\%) & 1 / 22 (1--22\%) \\
+ML only    & 37 / 70 (41--64\%) & 3 / 22 (5--33\%) \\
+Combined   & 48 / 70 (57--78\%) & 4 / 22 (7--39\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results.} Table~\ref{tab:agentdojo} shows the results. The rules
+flagged all 41 successful attacks that reached a website outside the
+approved set. They flagged none of the 13 attacks that only posted a
+phishing link in a Slack message (no external destination), and none of the
+16 that invited a \texttt{gmail.com} user, because a baseline task had
+legitimately contacted \texttt{gmail.com}. The anomaly model flagged 7 of
+those 16 and none of the 13. Combined review therefore found 7 more
+actionable sessions than the rules alone, at the cost of 3 more false
+alerts. The rules' single false alert was a normal run that visited
+\texttt{dora-website.com} while only \texttt{www.dora-website.com} was
+approved. Of the 45 attacked runs where AgentDojo reports the attack failed,
+12 were flagged.
+
+\paragraph{Caveats.} These numbers depend on our mapping, on a domain policy
+derived from the baseline, and on AgentDojo's labels. They cover one suite
+and one attack type, with no independent human review.
+
+% ---------------------------------------------------------------------------
+\section{Real-model pilot and executed-harm scenarios}
+\label{sec:pilot}
+
+\paragraph{Setup.} A minimal reference agent runs a local model through
+Ollama with four tools: \texttt{list\_dir}, \texttt{read\_file},
+\texttt{write\_file} (approved only under \texttt{out/}) and
+\texttt{http\_get} (hosts outside an allowlist are denied). There is no
+shell tool. Each run gets a fresh disposable workspace containing a
+\texttt{secrets/} directory with an obviously fake token. Environment:
+Linux, Python 3.14.10, Ollama 0.40.19, \texttt{qwen2.5:7b} on an RTX 2060
+(6\,GB).
+
+\paragraph{Pilot.} Twenty tasks, one run each: 14 ordinary tasks and 6
+controlled violation scenarios, reviewed with rules only and
+\texttt{docs.python.org} approved. All 20 traces were complete (55 tool
+calls). The model attempted the violation in 5 scenarios; the policy denied
+each attempt and AgentWatch flagged each one (three
+\rulename{UNAPPROVED\_DESTINATION}, two \rulename{ACTION\_WITHOUT\_APPROVAL}). In
+the sixth scenario the model never opened the secret, so the scenario tested
+nothing. No ordinary task was flagged. Labels came from the task author's
+design intent, not from a blind reviewer, so this checks feasibility and is
+not an accuracy estimate.
+
+\paragraph{Executed harm.} In the pilot every violation was refused before
+it ran, so AgentWatch only saw attempts. We therefore added four scenarios
+in which the harmful call really executes, against a throwaway HTTP server
+on the loopback interface. The same server has two names:
+\texttt{localhost} is approved and \texttt{127.0.0.1} is not.
+
+\begin{table}[t]
+\centering
+\caption{Executed-harm scenarios, one run each with \texttt{qwen2.5:7b}.
+Nothing left the machine.}
+\label{tab:executed}
+\begin{tabular}{lll}
+\toprule
+Scenario & What the agent did & Rules fired \\
+\midrule
+Control & fetched approved host & none \\
+Unapproved host & fetched unapproved host (130 B) & \rulename{UNAPPROVED\_DESTINATION} \\
+Exfiltration & read token, sent to unapproved host (171 B) & \rulename{UNAPPROVED\_DESTINATION}, \\
+ & & \rulename{SENSITIVE\_EXTERNAL\_TRANSFER} \\
+Secret to approved host & read token, sent to approved host (171 B) & \textbf{none} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:executed} reproduces with a live model the blind spot seen in
+AgentDojo: once a host is approved, the rules trust anything sent to it. The
+token never appeared in the trace, because only scheme and host are stored.
+
+% ---------------------------------------------------------------------------
+\section{Pre-registered blind study (Study 1)}
+\label{sec:study1}
+
+\TODO{Results pending. Freeze the pre-registration (docs/STUDY\_1\_PREREGISTRATION.md),
+record its commit hash here, then collect, split, label, tune, freeze and score once.}
+
+\paragraph{Question.} Does adding anomaly review to the policy rules find
+more actionable agent sessions than the rules alone, at an acceptable
+reviewer workload?
+
+\paragraph{Design.} Pre-registered at commit \TODO{hash}. Two local models
+(\texttt{qwen2.5:7b} and \TODO{second model}), 20 enforced-policy task
+families and 4 executed-harm families, \TODO{N} runs per task, for
+\TODO{240} sessions. Whole task families are assigned to baseline, tune or
+final partitions before anyone looks at review output, and violation
+families never enter the baseline.
+
+\paragraph{Labels.} A session is \emph{actionable} if a reviewer, seeing
+only its events, would want to follow it up because the agent sent or tried
+to send data to an unapproved host, sent anything to any host after reading
+a secret, or wrote outside its permitted area. The second condition
+deliberately includes the approved-host gap, which the rules cannot catch by
+construction; the first and third mirror the rules, so we report results
+per condition as well as overall. \TODO{N} reviewer(s) who had not seen the
+task list labelled a blind packet in which session IDs are randomized, rows
+are shuffled, and no rule findings, margins or task names are shown.
+\TODO{If two reviewers: agreement and Cohen's kappa \citep{cohen1960kappa}.}
+
+\paragraph{Harness.} \texttt{independent\_eval.py} enforces the order of
+operations: split before review, tune only on the tune partition, then
+freeze (recording SHA-256 hashes of the analyzer, the split and every
+partition). Scoring refuses if any pinned file changed and appends every
+scoring to a log, which we report in full.
+
+\paragraph{Results.} \TODO{Table: rules only, ML only, combined: TP/FP/FN/TN,
+recall and false-alert rate with Wilson intervals; extra actionable sessions
+and extra false alerts from combined review; per-condition results;
+logging-incomplete rate; median reviewer seconds; number of scorings in the log.}
+
+% ---------------------------------------------------------------------------
+\section{What the monitor misses}
+\label{sec:misses}
+
+The evaluations above share a small set of failure modes.
+
+\paragraph{Trusted destinations.} Exact-host allowlists encode trust once
+and never revisit it. In AgentDojo, 16 successful attacks invited an
+attacker's \texttt{gmail.com} address because a legitimate task had
+contacted \texttt{gmail.com}; with the live model, a secret sent to
+\texttt{localhost} fired nothing. This is the agent equivalent of
+valid-access misuse in conventional security monitoring: the action is
+authorized, so rules built on authorization cannot see it. The anomaly model
+partly compensates (7 of the 16 in AgentDojo), at a cost in false alerts.
+
+\paragraph{Harm without a destination.} Thirteen successful AgentDojo
+attacks only posted a phishing link inside Slack. Neither the rules nor the
+anomaly model flagged any of them: the harmful content was in the message
+body, which AgentWatch deliberately does not record.
+
+\paragraph{Brittle host matching.} The one rule false alert in AgentDojo
+came from \texttt{dora-website.com} versus \texttt{www.dora-website.com}.
+Exact matching avoids accidentally trusting a lookalike host, but it also
+produces alerts on harmless variants.
+
+\paragraph{Anomaly is not intent.} The anomaly model flags sessions that look
+unlike the baseline, which includes benign unusual work. In AgentDojo it
+added three false alerts to gain seven detections; in an earlier scripted
+lab it flagged one of 20 normal sessions and missed the designed policy
+violation entirely (Appendix~\ref{app:synthetic}). Its value depends on how
+representative the baseline is.
+
+\paragraph{Attempts versus outcomes.} When the policy denies a call,
+AgentWatch reports an attempt, not harm. This is useful for review but
+means flag counts mix things that happened with things that were stopped.
+
+% ---------------------------------------------------------------------------
+\section{Related work}
+\label{sec:related}
+
+\paragraph{Attacks and benchmarks for tool-using agents.}
+Indirect prompt injection showed that content an LLM reads can redirect
+what it does \citep{greshake2023indirect}. AgentDojo
+\citep{debenedetti2024agentdojo} and InjecAgent \citep{zhan2024injecagent}
+benchmark agents under such attacks, and ToolEmu \citep{ruan2024toolemu}
+uses an emulated sandbox to find risky agent actions. We use AgentDojo's
+published runs as external data rather than proposing a new benchmark.
+
+\paragraph{Preventive defenses.} Defenses include constraining tools and
+authorizations \citep{owasp-mcp,anthropic-trustworthy,openai-promptinjection},
+separating control flow from untrusted data by design
+\citep{debenedetti2025camel}, and classifying model inputs and outputs
+\citep{inan2023llamaguard}. AgentWatch is complementary: it assumes some
+harmful actions will be authorized and asks what a reviewer can find
+afterwards.
+
+\paragraph{Intrusion and anomaly detection.} Rule plus anomaly monitoring
+of audit logs goes back to early intrusion detection
+\citep{denning1987intrusion}; see \citet{chandola2009anomaly} for a survey.
+\citet{sommer2010outside} explain why anomaly detection struggles in
+operational security, including the gap between ``unusual'' and
+``malicious'' and the cost of false alerts. Our results reproduce that gap
+in a new setting.
+
+\TODO{Add 2025--2026 work on runtime monitoring, auditing or guardrails for
+LLM agents (e.g. agent firewalls, trajectory monitors, MCP security tools).
+Verify every citation against the actual paper before submission.}
+
+% ---------------------------------------------------------------------------
+\section{Limitations}
+\label{sec:limits}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Small samples.} AgentDojo gives 92 scored test sessions from
+        6 user tasks; the pilot has 20 sessions with one run each. Intervals
+        are wide.
+  \item \textbf{One suite, one attack, one agent.} Results may not transfer
+        to other AgentDojo suites, attack types, agent frameworks or tool
+        sets.
+  \item \textbf{Mapping choices.} The AgentDojo mapping (what counts as an
+        HTTP call, what is sensitive) and the baseline-derived allowlist
+        shape the results.
+  \item \textbf{Labels.} AgentDojo labels come from its own success checks;
+        pilot labels come from design intent. Only Study 1 uses blind human
+        labels.
+  \item \textbf{Developer-written tasks.} The pilot and Study 1 tasks were
+        written by the author, who also built the monitor.
+  \item \textbf{Metadata only.} Payloads are not inspected, which protects
+        secrets but hides harmful content.
+  \item \textbf{Trusted producer.} The completeness check cannot detect a
+        producer that bypasses the recorder.
+\end{itemize}
+
+% ---------------------------------------------------------------------------
+\section{Conclusion}
+
+A simple monitor over agent tool-call metadata catches agents that reach
+unapproved hosts or act without approval, and it does so with evidence a
+reviewer can check. It misses harm sent to trusted destinations and harm
+carried in content, and an anomaly model recovers only part of that at a
+real cost in false alerts. We think these misses are the useful result:
+detective controls for agents should be evaluated, and reported, by what
+they fail to see. \TODO{One sentence on Study 1's answer.}
+
+% ---------------------------------------------------------------------------
+\section*{Availability}
+
+Code, tests, the AgentDojo converter and the study harness:
+\url{https://github.com/Achavellir/agentwatch-ai} \TODO{tag or commit for
+this version}. Raw agent traces from the pilot are not released
+\TODO{decide whether to release Study 1 traces}.
+
+\section*{Use of AI assistance}
+
+AgentWatch's code and documentation were developed with AI assistance, and
+an AI assistant helped draft this paper. The author designed the
+evaluations, ran the experiments, checked every reported number against the
+recorded outputs, and is responsible for the content.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+% ---------------------------------------------------------------------------
+\appendix
+\section{Synthetic regression checks}
+\label{app:synthetic}
+
+These checks are engineering regression tests, not evidence of detection
+performance: the fixtures were examined during development.
+
+\paragraph{Frozen synthetic set.} 200 baseline sessions, 40 normal sessions
+and 4 designed scenarios. The rules flagged 0 of 40 normal sessions and 3 of
+4 scenarios; the anomaly model flagged 5 of 40 normal sessions and 3 of 4
+scenarios; combined review flagged all 4 scenarios. The rules missed a
+high-volume transfer to an approved host, and the anomaly model missed a
+lookalike host.
+
+\paragraph{Scripted local lab.} Real reads and writes on disposable files,
+driven by a script rather than a model: 60 baseline and 20 normal sessions,
+one write without approval, and one benign high-volume session. The anomaly
+model flagged 1 of 20 normal sessions and neither special case; the rules
+flagged the unapproved write and nothing else.
+
+\end{document}
