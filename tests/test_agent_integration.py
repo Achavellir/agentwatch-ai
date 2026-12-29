@@ -236,6 +236,38 @@ class AgentLoopTests(unittest.TestCase):
                         {'network_hosts': frozenset()}, max_steps=3, fetch=fake_fetch)
         self.assertEqual((meta['steps'], meta['stop']), (3, 'max_steps'))
 
+    def test_reply_timeout_ends_only_that_session(self):
+        class SlowModel(ScriptedModel):
+            def chat(self, messages, tools):
+                if not self.turns:
+                    raise TimeoutError('timed out')
+                return super().chat(messages, tools)
+
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
+        out, args = Path(d.name), {'network_hosts': frozenset()}
+        task = {'id': 't', 'prompt': 'x'}
+        late = run_task(SlowModel([[('list_dir', {'path': '.'})]]), task, out, DEFAULT_TEMPLATE, args)
+        first = run_task(SlowModel([]), task, out, DEFAULT_TEMPLATE, args)
+        after = run_task(ScriptedModel([]), task, out, DEFAULT_TEMPLATE, args)
+        self.assertEqual([(m['steps'], m['stop']) for m in (late, first, after)],
+                         [(2, 'timeout'), (1, 'timeout'), (1, 'final_answer')])
+        calls = [json.loads((out/'transcripts'/f"{m['session_id']}.calls.json").read_text())['calls']
+                 for m in (late, first)]
+        self.assertEqual([len(c) for c in calls], [1, 0])   # earlier calls are kept
+        report = check_completeness(out/'activity.jsonl')
+        self.assertEqual((report['session_count'], report['incomplete_sessions']), (3, 0))
+        self.assertEqual(report['sessions'][late['session_id']]['outcome'], 'timeout')
+
+    def test_other_model_errors_still_stop_the_run(self):
+        class BrokenModel(ScriptedModel):
+            def chat(self, messages, tools):
+                raise RuntimeError('Ollama returned HTTP 500')
+
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
+        with self.assertRaises(RuntimeError):
+            run_task(BrokenModel([]), {'id': 't', 'prompt': 'x'}, Path(d.name), DEFAULT_TEMPLATE,
+                     {'network_hosts': frozenset()})
+
     def test_workspace_confinement_and_inputs(self):
         with tempfile.TemporaryDirectory() as d:
             ws = Workspace(d)

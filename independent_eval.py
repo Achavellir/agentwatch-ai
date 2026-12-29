@@ -136,7 +136,9 @@ def split(trace, runs_path, study, strategy, **options):
                 'counts': counts, 'families': families, 'family_overlap': leaked,
                 'partition_sha256': hashes, 'trace_sha256': sha256(trace),
                 'runs_sha256': sha256(runs_path), 'session_family': {s: by_id[s]['task_family'] for s in sessions},
-                'partition_of': result, 'blind_ids': blind_ids}
+                # Only sessions with events: the others cannot be reviewed or scored.
+                'partition_of': {s: result[s] for s in sessions},
+                'sessions_without_events': sorted(set(by_id) - set(sessions)), 'blind_ids': blind_ids}
     _private_write(study / 'split.json', json.dumps(manifest, indent=2, sort_keys=True) + '\n')
     return manifest
 

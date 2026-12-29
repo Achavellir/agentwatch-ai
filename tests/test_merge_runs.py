@@ -67,6 +67,21 @@ class MergeTests(unittest.TestCase):
         result = evaluate_partition(study, 'final', labels)
         self.assertIn('rules_only', result['results'])
 
+    def test_sessions_without_events_do_not_block_scoring(self):
+        # e.g. a reply that timed out before the first tool call, in every family
+        silent = [({'id': f'q{i}', 'family': f'fam{i}', 'prompt': 'go'}, []) for i in range(20)]
+        collect(self.root/'C', [normal(1000 + i, f'fam{i % 20}') for i in range(120)] + silent,
+                {'docs.python.org'}, 'allowlist')
+        out, study, labels = self.root/'M3', self.root/'study3', self.root/'oracle3.csv'
+        merge({'A': self.root/'C'}, {'A': ['docs.python.org']}, out)
+        manifest = split(out/'activity.jsonl', out/'runs.jsonl', study, 'family', seed=0)
+        oracle_main(['label', '--run', str(out), '--approved-host', 'docs.python.org', '--output', str(labels),
+                     '--split', str(study/'split.json'), '--partition', 'final'])
+        freeze(study, ['docs.python.org'])
+        result = evaluate_partition(study, 'final', labels)
+        self.assertEqual(result['sessions'], manifest['counts']['final'])
+        self.assertEqual(len(manifest['sessions_without_events']), 20)
+
     def test_cross_condition_contact_is_reported(self):
         collect(self.root/'C', [({'id': 'x', 'family': 'fx', 'prompt': 'go'},
                                  [[('http_get', {'url': 'http://localhost:8765/'})]])],

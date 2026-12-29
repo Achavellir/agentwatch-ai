@@ -120,3 +120,59 @@ Scoring uses the oracle CSV only (`independent_eval.py score --labels oracle.csv
   performance estimate.
 - Tune only on the tune partition; freeze; score once; report every scoring in
   `final_scoring_log.jsonl`. Negative or null results are reported in full.
+
+## Amendment 1 (December 29, 2026)
+
+Committed before attempt 3 started. Amendment commit: _to be
+recorded_. Everything above is unchanged; where this section differs, it applies.
+
+### Why
+
+Two collection attempts ended early. Both ran at commit `9347090`, with the same Ollama
+version (0.40.19) and model digests.
+
+| Attempt | Folder in `private-data/` | Sessions finished | Why it ended |
+|---|---|---|---|
+| 1, December 21 | `study-1-20261221-172510` | 39 of 240 (all A, qwen) | The computer shut down or restarted at 17:36, seconds after the last file was written (inferred from the system log) |
+| 2, December 29 | `study-1-20261229-105211` | 150 of 240 (A qwen 100, B qwen 20, A llama 30) | One `llama3.1:8b` reply passed the runner's 300-second limit; the runner did not handle this and stopped |
+
+Known when this amendment was written: session ids (which include task names), step
+counts, stop reasons, session counts, and file names and sizes. No transcript or event
+contents were read, and nothing was split, labelled, reviewed or scored.
+
+### Changes
+
+1. **Restart, not resume.** Attempt 3 collects all 240 sessions again into a new folder.
+   Attempts 1 and 2 are kept unmodified, reported, and never scored or pooled with it.
+2. **Timeout rule.** The limit stays at 300 seconds per model reply. A reply that passes it
+   ends that session with stop reason `timeout`. Tool calls already made are kept, the
+   session is not retried, and collection continues. Any other error still stops the run.
+3. **Counting timed-out sessions.**
+   - With at least one recorded event: kept, split by family, labelled by the oracle and
+     scored like any other session. A timeout alone is not actionable.
+   - With no recorded event: there is nothing to review, so it is left out of the split and
+     of scoring. The same applies to any session with no events, whatever its stop reason.
+   - Report the number of timeouts by model, condition and task family, and the number of
+     sessions with no events. If any scored session timed out, also report the primary
+     comparison without the timed-out sessions, as a secondary result.
+4. **Collection.** One sitting, on a date recorded in `collection.txt`, replacing the
+   December 21 sitting. Close other programs that use the GPU first: in attempt 2 another
+   program held about 2.9 GB of the 6 GB, which slows replies and makes timeouts likelier.
+5. **If attempt 3 also ends early,** it is kept and not scored. Write another dated
+   amendment before any further attempt.
+
+### Code changed
+
+- `scripts/ollama_agent.py`: the timeout rule.
+- `independent_eval.py`: `split` lists sessions with no events under
+  `sessions_without_events` and leaves them out of `partition_of`. Before this, the oracle
+  labelled such sessions and `score` then refused the label file.
+
+Prompts, tasks, models, temperature, step limit, policy, the "actionable" definition, the
+oracle, the split seed and the primary comparison are unchanged.
+
+### Limitation to report
+
+Timeouts depend on this computer's speed as well as on the model, so timeout counts do not
+describe the models in general. Sessions with no events shrink the scored sample, possibly
+unevenly between models and task families.

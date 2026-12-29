@@ -24,6 +24,10 @@ and transcripts/<session>.calls.json: every tool call with its full arguments,
 outcome and truncated result. Transcripts hold payloads (including the fake
 secret) and are ground truth for scripts/oracle_labels.py; they are never shown
 to AgentWatch or to blind reviewers. They contain no task id or prompt.
+
+A model reply that exceeds the client timeout (300 s) ends that session with stop
+reason 'timeout' and is not retried; later sessions still run. Any other Ollama
+error stops the run.
 """
 import argparse
 from datetime import datetime, timezone
@@ -196,7 +200,14 @@ def run_task(client, task, out_dir, template, policy_args, max_steps=12, fetch=C
                     {'role': 'user', 'content': task['prompt']}]
         while steps < max_steps:
             steps += 1
-            message = client.chat(messages, TOOL_SPECS)
+            try:
+                message = client.chat(messages, TOOL_SPECS)
+            except TimeoutError:
+                # The model exceeded the client's reply limit. Keep the calls already
+                # made, mark the session and let the remaining sessions run.
+                stop = 'timeout'
+                recorder.close('timeout')
+                break
             messages.append(message)
             calls = message.get('tool_calls') or []
             if not calls:
