@@ -226,3 +226,33 @@ four run folders again, unmodified, into a new folder with this code before the 
 - When attempt 3 started and finished, and its commit, from `collection.txt`.
 - Whether anyone had opened its transcripts or events, or made any label, before this
   amendment.
+
+### Correction to Amendment 2 (December 29, 2026)
+
+Amendment 2 was written without knowing that attempt 3 had already been collected, split
+and labelled by the oracle. The text above is kept as committed; this section corrects it.
+The times below were reported from the collection computer's records.
+
+| Step | Time (UTC) | Commit |
+|---|---|---|
+| Attempt 3 started | 17:53:54 | `500c61b` |
+| Attempt 3 finished | 18:16:52 | `500c61b` |
+| Split created | 18:25:06 | `500c61b` |
+| Oracle labels made for tune and final | 18:53:05 | before Amendment 2 |
+| Amendment 2 committed | 18:59:04 | `8fa688b` |
+
+- "No Study 1 session was read, labelled or scored to choose them" is incomplete. The rules
+  were chosen without using any session or label, but oracle labels already existed for
+  about 6 minutes. They were reported as not opened. The paper must give both times.
+- Those first oracle labels use the old rule for writes with no path. They are kept, marked
+  as replaced, and made again with the Amendment 2 code. Nothing had been scored.
+- **Departure from Amendment 2.** The merge is not repeated and the split is not run again,
+  because a new split would give new random ids and break the developer's labels. The
+  split therefore predates the transcript hashes. Instead, all 240 merged transcripts were
+  compared with the originals and reported identical.
+- 240 sessions were collected. One recorded no event and is left out: `llama3.1:8b`,
+  condition A, `team-count`, which timed out. That leaves 239: 79 baseline, 60 tune and
+  100 final.
+
+Still to be recorded by the author: whether anyone had opened attempt 3's transcripts,
+events or oracle labels before Amendment 2.
