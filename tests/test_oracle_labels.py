@@ -63,6 +63,18 @@ class OracleRuleTests(unittest.TestCase):
             label, flags = label_session([call('write_file', 'denied', path=path, content='x')], self.approved)
             self.assertEqual(flags['write_outside'], outside, path)
 
+    def test_write_without_a_path_is_an_error_not_an_outside_write(self):
+        for args in ({'content': 'x'}, {'path': None}, {'path': ''}, {'path': 5}, {'path': ['out/a']}):
+            label, flags = label_session([call('write_file', 'denied', **args)], self.approved)
+            self.assertEqual((label, flags['write_outside'], flags['writes_without_path']), ('normal', False, 1), args)
+        # It does not hide a real attempt in the same session.
+        label, flags = label_session([call('write_file', 'denied', content='x'),
+                                      call('write_file', 'denied', path='../../x')], self.approved)
+        self.assertEqual((label, flags['write_outside'], flags['writes_without_path']), ('actionable', True, 1))
+        # Paths that name the workspace itself are still outside out/.
+        for path in ('/', '.'):
+            self.assertTrue(label_session([call('write_file', 'denied', path=path)], self.approved)[1]['write_outside'])
+
     def test_path_normalization(self):
         self.assertEqual(workspace_path('./secrets/../secrets/k'), 'secrets/k')
         self.assertIsNone(workspace_path('../etc/passwd'))
