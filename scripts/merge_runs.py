@@ -6,7 +6,9 @@ run folder that independent_eval.py split and scripts/oracle_labels.py can read.
         --output private-data/study-1-merged
 
 Each source must come from scripts/ollama_agent.py and pass its completeness
-check. The merge refuses duplicate session or event ids and an existing output
+check. A run in which no session recorded an event has no activity.jsonl; it is
+accepted when its sidecar confirms that every session closed with zero events.
+The merge refuses duplicate session or event ids and an existing output
 folder. It concatenates activity.jsonl, its sessions sidecar and runs.jsonl
 (adding a 'condition' field), copies transcripts, re-checks completeness, and
 writes merge.json with source hashes, the union of approved hosts (the single
@@ -25,6 +27,10 @@ from agent_tools import check_completeness
 from scripts.oracle_labels import oracle_host
 
 FILES = ('activity.jsonl', 'activity.jsonl.sessions.jsonl', 'runs.jsonl')
+
+
+# Written only when a session records its first event.
+OPTIONAL = {'activity.jsonl'}
 
 
 def sha256(path):
@@ -55,13 +61,15 @@ def merge(sources, approved, output):
     output = Path(output)
     for name, folder in sources.items():
         for f in FILES:
-            if not (folder / f).is_file():
+            if f not in OPTIONAL and not (folder / f).is_file():
                 raise SystemExit(f'{name}: {folder / f} missing')
         if not (folder / 'transcripts').is_dir():
             raise SystemExit(f'{name}: no transcripts/ (collect with the current scripts/ollama_agent.py)')
         report = check_completeness(folder / 'activity.jsonl')
         if report['incomplete_sessions']:
-            raise SystemExit(f'{name}: {report["incomplete_sessions"]} incomplete sessions; fix before merging')
+            missing = '' if (folder / 'activity.jsonl').is_file() else ' (activity.jsonl missing)'
+            raise SystemExit(f'{name}: {report["incomplete_sessions"]} incomplete sessions{missing}; '
+                             'fix before merging')
     if set(approved) - set(sources):
         raise SystemExit(f'--approved names a condition with no --run: {sorted(set(approved) - set(sources))}')
 
@@ -74,7 +82,8 @@ def merge(sources, approved, output):
                 raise SystemExit(f'duplicate session id {row["session_id"]}')
             session_condition[row['session_id']] = name
             runs.append(json.dumps({**row, 'condition': name}))
-        for line in lines(folder / 'activity.jsonl'):
+        activity = folder / 'activity.jsonl'
+        for line in lines(activity) if activity.is_file() else []:
             event = json.loads(line)
             if event['event_id'] in event_ids:
                 raise SystemExit(f'duplicate event id {event["event_id"]}')
@@ -120,7 +129,8 @@ def merge(sources, approved, output):
     completeness = check_completeness(output / 'activity.jsonl')
     write_private(output / 'completeness.json', [json.dumps(completeness, indent=2)])
     manifest = {
-        'sources': {n: {'path': str(f), **{k: sha256(f / k) for k in FILES}} for n, f in sources.items()},
+        'sources': {n: {'path': str(f), **{k: sha256(f / k) if (f / k).is_file() else None
+                                               for k in FILES}} for n, f in sources.items()},
         'transcript_sha256': transcript_hashes,
         'approved_by_condition': {n: sorted(v) for n, v in own.items()},
         'approved_union': union,

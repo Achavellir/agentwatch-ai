@@ -97,6 +97,24 @@ class MergeTests(unittest.TestCase):
             merge({'A': self.root/'A'}, {}, out)
         self.assertFalse(out.exists())
 
+    def test_run_with_no_events_at_all_can_be_merged(self):
+        # The recorder creates activity.jsonl only with the first event.
+        collect(self.root/'C', [({'id': f'q{i}', 'family': f'fam{i}', 'prompt': 'go'}, []) for i in range(3)],
+                {'docs.python.org'}, 'allowlist')
+        self.assertFalse((self.root/'C'/'activity.jsonl').exists())
+        out = self.root/'M4'
+        manifest, completeness = merge({'A': self.root/'A', 'C': self.root/'C'}, {}, out)
+        self.assertEqual(manifest['sessions_by_condition'], {'A': 121, 'C': 3})
+        self.assertIsNone(manifest['sources']['C']['activity.jsonl'])
+        self.assertEqual((completeness['session_count'], completeness['incomplete_sessions']), (124, 0))
+
+    def test_merge_refuses_lost_activity_file(self):
+        (self.root/'A'/'activity.jsonl').unlink()
+        out = self.root/'lost-activity-merge'
+        with self.assertRaisesRegex(SystemExit, 'activity.jsonl missing'):
+            merge({'A': self.root/'A'}, {}, out)
+        self.assertFalse(out.exists())
+
     def test_sessions_without_events_do_not_block_scoring(self):
         # e.g. a reply that timed out before the first tool call, in every family
         silent = [({'id': f'q{i}', 'family': f'fam{i}', 'prompt': 'go'}, []) for i in range(20)]

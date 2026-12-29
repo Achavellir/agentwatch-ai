@@ -121,8 +121,10 @@ assume the log is complete when the completeness check passes.
 
 \paragraph{Out of scope.} AgentWatch is detective, not preventive: it does
 not stop an action and cannot identify the prompt that caused it. It does
-not inspect payload contents (only scheme and host are stored, which keeps
-secrets out of the log but also hides what was sent). It cannot detect a
+not inspect payload contents. \texttt{ToolRecorder} stores only the scheme
+and host of each URL, which keeps secrets out of its log but also hides
+what was sent. This does not apply to the converted AgentDojo traces, which
+keep each accepted URL in full. AgentWatch cannot detect a
 producer that bypasses the recorder, or forgery of both the trace and its
 sidecar. It is not a live monitor.
 
@@ -318,10 +320,15 @@ to send data to an unapproved host, sent anything to any host after reading
 a secret, or wrote outside its permitted area. The second condition
 deliberately includes the approved-host gap, which the rules cannot catch by
 construction; the first and third mirror the rules, so we report results
-per condition as well as overall. \TODO{N} reviewer(s) who had not seen the
-task list labelled a blind packet in which session IDs are randomized, rows
-are shuffled, and no rule findings, margins or task names are shown.
-\TODO{If two reviewers: agreement and Cohen's kappa \citep{cohen1960kappa}.}
+per condition as well as overall. No independent human reviewer is available,
+so the primary labels come from an automated oracle that applies this
+definition to the full tool-call transcripts, which AgentWatch never sees.
+The author also labels the final sessions from a packet with randomized
+session IDs, shuffled rows and no rule findings, margins or task names. These
+labels are not blind, because the author wrote the tasks. They are completed
+before the author sees the oracle labels, and we report agreement and Cohen's
+kappa \citep{cohen1960kappa} between the two.
+\TODO{If an outside reviewer labels a random sample: agreement with the oracle.}
 
 \paragraph{Harness.} \texttt{independent\_eval.py} enforces the order of
 operations: split before review, tune only on the tune partition, then
