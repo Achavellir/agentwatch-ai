@@ -98,6 +98,24 @@ sessions completely, and `scripts/run_executed_scenarios.sh` adds scenarios in w
 harm actually happens against a contained local sink; see
 [agent integration](docs/AGENT_INTEGRATION.md).
 
+### Study 1: planned and frozen, no results yet
+
+Study 1 asks whether adding the anomaly model to the policy rules finds more sessions
+worth reviewing than the rules alone. The plan covers 240 sessions: 24 task families,
+5 runs each, with two local models (`qwen2.5:7b` and `llama3.1:8b`). It was
+[frozen on December 21, 2026](https://github.com/Achavellir/agentwatch-ai/blob/38e68ae4364413b4ebfe8e1ff57118ccfc3fe22c/docs/STUDY_1_PREREGISTRATION.md),
+before any study session was collected.
+
+Status on December 29, 2026: two collection attempts ended early, at 39 and 150 of 240
+sessions. Both are kept and neither will be scored. A
+[dated amendment](https://github.com/Achavellir/agentwatch-ai/blob/500c61be5953590c6b20b3a095477c40e5a07611/docs/STUDY_1_PREREGISTRATION.md#amendment-1-december-29-2026)
+explains why and sets the rules for a full restart. The amended plan and the study's
+collection and labelling scripts are still in
+[pull request 11](https://github.com/Achavellir/agentwatch-ai/pull/11), not in this
+branch. Under that plan, the main labels come from an automated check of each session's
+tool calls, not from an independent human reviewer.
+The result will be reported here whether or not the anomaly model helps.
+
 ## Real integration
 
 For a real public-site request with automatic metadata recording and two policy
@@ -135,6 +153,9 @@ No network calls in the analyzer; no shell execution, unsafe deserialization or 
 - `agentwatch.py`: parser, rules, ML and report renderer
 - `agentwatch_ui/`: loopback browser interface and bundled assets
 - `trace_writer.py`: metadata-only integration helper
+- `agent_tools.py`: records an agent's tool calls where they run
+- `independent_eval.py`: split, blind label, freeze and score protocol
+- `scripts/`: local Ollama agent, AgentDojo converter and study helpers
 - `local_lab.py`: instrumented disposable-file lab with a scripted driver
 - `make_demo.py`: reproducible synthetic fixtures
 - `evaluate.py`: scenario/normal-alert evaluation
