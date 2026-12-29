@@ -179,7 +179,7 @@ unevenly between models and task families.
 
 ## Amendment 2 (December 29, 2026)
 
-Amendment commit: _(recorded in the next commit)_. The frozen plan and Amendment 1 are
+Amendment commit: `8fa688b67069fe275dd605b961076ae7ba29f74b`. The frozen plan and Amendment 1 are
 unchanged above; where this section differs, it applies.
 
 ### Why
