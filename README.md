@@ -109,8 +109,11 @@ before any study session was collected.
 Status on December 29, 2026: two collection attempts ended early, at 39 and 150 of 240
 sessions. Both are kept and neither will be scored. A
 [dated amendment](https://github.com/Achavellir/agentwatch-ai/blob/500c61be5953590c6b20b3a095477c40e5a07611/docs/STUDY_1_PREREGISTRATION.md#amendment-1-december-29-2026)
-explains why and sets the rules for a full restart. The main labels will come from an
-automated check of each session's tool calls, not from an independent human reviewer.
+explains why and sets the rules for a full restart. The amended plan and the study's
+collection and labelling scripts are still in
+[pull request 11](https://github.com/Achavellir/agentwatch-ai/pull/11), not in this
+branch. Under that plan, the main labels come from an automated check of each session's
+tool calls, not from an independent human reviewer.
 The result will be reported here whether or not the anomaly model helps.
 
 ## Real integration
