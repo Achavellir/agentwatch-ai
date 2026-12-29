@@ -256,3 +256,38 @@ The times below were reported from the collection computer's records.
 
 Still to be recorded by the author: whether anyone had opened attempt 3's transcripts,
 events or oracle labels before Amendment 2.
+
+## Amendment 3 (December 29, 2026)
+
+Written after the split and after the first oracle labels, and before any tuning, freeze or
+scoring. Everything above is unchanged; where this section differs, it applies.
+
+### Developer labels are not used
+
+The developer labelled the final and baseline sessions twice on December 29. Both passes
+were set aside because most tables were answered in a second or less, which is too fast for
+a careful review. They were not compared with the oracle labels or with any AgentWatch
+output before that decision. All four files are kept and are not scored.
+
+- Study 1 reports no developer labels, no agreement or Cohen's kappa with the developer,
+  and no reviewer seconds. It therefore has no measure of reviewer workload other than
+  alert counts.
+- The write-up states that no person's labels are used. Scoring already used the oracle
+  labels only, so the primary comparison does not change.
+- The optional outside reviewer (label source 3) stays possible, also after scoring, if
+  that person has not seen the project, the oracle labels or any result.
+
+### Baseline check
+
+The plan needs the baseline to be reviewed as normal before use. The oracle now does this
+instead of a person, with the same definition and the same approved hosts as for the final
+partition. If it labels any baseline session actionable, stop before the freeze and write
+another dated amendment. This check is weaker than a person's review, because it can find
+only what the definition names.
+
+### Also reported
+
+Many sessions have identical event tables: the labelling pages found 12 different tables
+among the 79 baseline sessions and 23 among the 100 final sessions. Report these counts
+beside the results. Intervals that treat the sessions as independent are too narrow, so
+report the family-level bootstrap with them.
