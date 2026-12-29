@@ -123,8 +123,8 @@ Scoring uses the oracle CSV only (`independent_eval.py score --labels oracle.csv
 
 ## Amendment 1 (December 29, 2026)
 
-Committed before attempt 3 started. Amendment commit: _to be
-recorded_. Everything above is unchanged; where this section differs, it applies.
+Committed before attempt 3 started. Amendment commit:
+`01429ebfef6f6063731f9af5b93c404d3a7032cd`. Everything above is unchanged; where this section differs, it applies.
 
 ### Why
 
