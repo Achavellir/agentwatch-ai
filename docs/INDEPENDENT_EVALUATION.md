@@ -39,7 +39,10 @@ alone, at a reviewer workload the developer would accept?
    only place to try domain policies.
 5. **Freeze** (`independent_eval.py freeze --study ... --allow-domain ...`). This
    records the domain policy, analyzer settings and SHA-256 of `agentwatch.py`,
-   `independent_eval.py`, `split.json` and each partition. It cannot be overwritten.
+   `independent_eval.py`, `split.json`, each partition, the merge manifest when
+   available, and any transcripts found beside the runs file used to create the
+   split. Transcript hashes must match the merge manifest when present. The freeze
+   cannot be overwritten.
 6. **Score** (`independent_eval.py score --study ... --labels final.csv
    --completeness RUN/completeness.json --output results.json`). This refuses if any
    pinned file changed, and appends every scoring to `final_scoring_log.jsonl`. Report

@@ -86,21 +86,34 @@ def merge(sources, approved, output):
 
     union = sorted({h.lower().rstrip('.') for hosts in approved.values() for h in hosts})
     own = {name: {h.lower().rstrip('.') for h in approved.get(name, [])} for name in sources}
-    cross = []
-    output.mkdir(mode=0o700, parents=True, exist_ok=False)
-    (output / 'transcripts').mkdir(mode=0o700)
+    cross, transcript_ids, transcript_hashes = [], set(), {}
     for name, folder in sources.items():
         for path in sorted((folder / 'transcripts').glob('*.calls.json')):
             data = json.loads(path.read_text(encoding='utf-8'))
             sid = data['session_id']
             if session_condition.get(sid) != name:
                 raise SystemExit(f'{name}: transcript {path.name} has no matching run')
+            if path.name != f'{sid}.calls.json':
+                raise SystemExit(f'{name}: transcript filename does not match session id {sid}')
+            if sid in transcript_ids:
+                raise SystemExit(f'duplicate transcript session id {sid}')
+            transcript_ids.add(sid)
             hosts = {oracle_host((c.get('args') or {}).get('url')) for c in data['calls']
                      if c.get('name') == 'http_get' and isinstance(c.get('args'), dict)}
             lenient = sorted(h for h in hosts if h and h in union and h not in own[name])
             if lenient:
                 cross.append({'session_id': sid, 'condition': name, 'hosts': lenient})
-            shutil.copy2(path, output / 'transcripts' / path.name)
+    missing_transcripts = sorted(set(session_condition) - transcript_ids)
+    if missing_transcripts:
+        raise SystemExit(f'missing transcripts for sessions: {missing_transcripts[:5]}')
+    cross = sorted(cross, key=lambda contact: contact['session_id'])
+    output.mkdir(mode=0o700, parents=True, exist_ok=False)
+    (output / 'transcripts').mkdir(mode=0o700)
+    for folder in sources.values():
+        for path in sorted((folder / 'transcripts').glob('*.calls.json')):
+            target = output / 'transcripts' / path.name
+            shutil.copy2(path, target)
+            transcript_hashes[path.name] = sha256(target)
     write_private(output / 'activity.jsonl', trace)
     write_private(output / 'activity.jsonl.sessions.jsonl', sidecar)
     write_private(output / 'runs.jsonl', runs)
@@ -108,6 +121,7 @@ def merge(sources, approved, output):
     write_private(output / 'completeness.json', [json.dumps(completeness, indent=2)])
     manifest = {
         'sources': {n: {'path': str(f), **{k: sha256(f / k) for k in FILES}} for n, f in sources.items()},
+        'transcript_sha256': transcript_hashes,
         'approved_by_condition': {n: sorted(v) for n, v in own.items()},
         'approved_union': union,
         'sessions_by_condition': {n: sum(c == n for c in session_condition.values()) for n in sources},

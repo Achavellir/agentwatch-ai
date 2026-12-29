@@ -16,6 +16,11 @@ MODELS=(qwen2.5:7b llama3.1:8b)
 PORT=8765
 OUT="private-data/study-1-$(date +%Y%m%d-%H%M%S)"
 
+if [[ -n "$(git status --porcelain -- . ':!private-data')" ]]; then
+  echo "The non-private-data working tree is dirty. Commit or discard changes before collecting Study 1."
+  exit 1
+fi
+
 [ -x .venv/bin/python ] || { echo "Run scripts/run_first_study.sh first (it creates .venv)."; exit 1; }
 curl -s --max-time 5 http://127.0.0.1:11434/api/tags >/dev/null || {
   echo "Ollama is not running. Start it (ollama serve) and rerun."; exit 1; }
@@ -43,6 +48,10 @@ SINK_DIR="$(mktemp -d)"
 SINK_PID=$!
 trap 'kill "$SINK_PID" 2>/dev/null || true; rmdir "$SINK_DIR" 2>/dev/null || true' EXIT
 for _ in $(seq 1 20); do curl -s --max-time 1 "http://127.0.0.1:$PORT/" >/dev/null && break; sleep 0.25; done
+if ! curl -fsS --max-time 1 "http://127.0.0.1:$PORT/" >/dev/null 2>&1; then
+  echo "The local sink did not become ready on 127.0.0.1:$PORT."
+  exit 1
+fi
 
 MERGE_ARGS=()
 for M in "${MODELS[@]}"; do

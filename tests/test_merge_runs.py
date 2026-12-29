@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -49,6 +50,11 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(manifest['approved_union'], ['docs.python.org', 'localhost'])
         self.assertEqual(manifest['sessions_by_condition'], {'A': 121, 'B': 2})
         self.assertEqual(manifest['cross_condition_contacts'], [])
+        self.assertEqual(set(manifest['transcript_sha256']),
+                         {p.name for p in (out/'transcripts').glob('*.calls.json')})
+        self.assertTrue(all(manifest['transcript_sha256'][name] ==
+                            hashlib.sha256((out/'transcripts'/name).read_bytes()).hexdigest()
+                            for name in manifest['transcript_sha256']))
         self.assertEqual(check_completeness(out/'activity.jsonl')['incomplete_sessions'], 0)
         runs = [json.loads(l) for l in (out/'runs.jsonl').read_text().splitlines()]
         self.assertEqual({r['condition'] for r in runs}, {'A', 'B'})
@@ -64,8 +70,32 @@ class MergeTests(unittest.TestCase):
         final = {s for s, p in json.loads((study/'split.json').read_text())['partition_of'].items() if p == 'final'}
         self.assertEqual(len(labels.read_text().splitlines()) - 1, len(final))
         freeze(study, ['docs.python.org', 'localhost'])
+        freeze_record = json.loads((study/'freeze.json').read_text())
+        transcript_name = f"{runs[0]['session_id']}.calls.json"
+        self.assertIn(f'transcripts/{transcript_name}', freeze_record['sha256'])
+        merge_manifest = out/'merge.json'
+        self.assertIn('merge.json', freeze_record['sha256'])
+        original_manifest = merge_manifest.read_bytes()
+        merge_manifest.write_bytes(original_manifest + b' ')
+        with self.assertRaisesRegex(ValueError, 'merge manifest changed since split'):
+            evaluate_partition(study, 'final', labels)
+        merge_manifest.write_bytes(original_manifest)
+        transcript_path = out/'transcripts'/transcript_name
+        original = transcript_path.read_bytes()
+        transcript_path.write_bytes(original + b' ')
+        with self.assertRaisesRegex(ValueError, 'transcripts changed since split'):
+            evaluate_partition(study, 'final', labels)
+        transcript_path.write_bytes(original)
         result = evaluate_partition(study, 'final', labels)
         self.assertIn('rules_only', result['results'])
+
+    def test_merge_refuses_missing_transcript(self):
+        transcript = next((self.root/'A'/'transcripts').glob('*.calls.json'))
+        transcript.unlink()
+        out = self.root/'missing-transcript-merge'
+        with self.assertRaisesRegex(SystemExit, 'missing transcripts for sessions'):
+            merge({'A': self.root/'A'}, {}, out)
+        self.assertFalse(out.exists())
 
     def test_sessions_without_events_do_not_block_scoring(self):
         # e.g. a reply that timed out before the first tool call, in every family

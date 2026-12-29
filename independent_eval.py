@@ -101,6 +101,22 @@ def assign(runs, strategy, seed=0, tune=0.2, final=0.3, tune_after=None, final_a
 
 def split(trace, runs_path, study, strategy, **options):
     study = Path(study)
+    run_dir = Path(runs_path).resolve().parent
+    transcript_dir = run_dir / 'transcripts'
+    transcript_hashes = ({path.name: sha256(path) for path in sorted(transcript_dir.glob('*.calls.json'))}
+                         if transcript_dir.is_dir() else {})
+    merge_manifest_path = run_dir / 'merge.json'
+    merge_manifest_hash = None
+    if merge_manifest_path.is_file():
+        merge_manifest = json.loads(merge_manifest_path.read_text(encoding='utf-8'))
+        if transcript_hashes != merge_manifest.get('transcript_sha256'):
+            raise ValueError('transcripts do not match merge manifest')
+        merge_manifest_hash = sha256(merge_manifest_path)
+    transcript_manifest = ({'directory': str(transcript_dir), 'sha256': transcript_hashes}
+                           if transcript_dir.is_dir() or merge_manifest_hash else None)
+    if transcript_manifest and merge_manifest_hash:
+        transcript_manifest.update({'merge_manifest': str(merge_manifest_path),
+                                    'merge_manifest_sha256': merge_manifest_hash})
     study.mkdir(mode=0o700, parents=True, exist_ok=False)
     runs = [json.loads(l) for l in Path(runs_path).read_text(encoding='utf-8').splitlines() if l.strip()]
     by_id = {r['session_id']: r for r in runs}
@@ -138,6 +154,7 @@ def split(trace, runs_path, study, strategy, **options):
                 'runs_sha256': sha256(runs_path), 'session_family': {s: by_id[s]['task_family'] for s in sessions},
                 # Only sessions with events: the others cannot be reviewed or scored.
                 'partition_of': {s: result[s] for s in sessions},
+                **({'transcripts': transcript_manifest} if transcript_manifest else {}),
                 'sessions_without_events': sorted(set(by_id) - set(sessions)), 'blind_ids': blind_ids}
     _private_write(study / 'split.json', json.dumps(manifest, indent=2, sort_keys=True) + '\n')
     return manifest
@@ -331,6 +348,21 @@ def pinned_files(study):
     files = {'agentwatch.py': Path(agentwatch.__file__), 'independent_eval.py': Path(__file__),
              'split.json': study/'split.json'}
     files.update({f'{p}.jsonl': study/f'{p}.jsonl' for p in PARTITIONS})
+    split_manifest = json.loads((study/'split.json').read_text(encoding='utf-8'))
+    transcripts = split_manifest.get('transcripts')
+    if transcripts:
+        directory = Path(transcripts['directory'])
+        expected = transcripts['sha256']
+        actual = {path.name: sha256(path) for path in sorted(directory.glob('*.calls.json'))}
+        if actual != expected:
+            raise ValueError('transcripts changed since split')
+        files.update({f'transcripts/{name}': directory/name for name in expected})
+        merge_manifest = transcripts.get('merge_manifest')
+        if merge_manifest:
+            path = Path(merge_manifest)
+            if sha256(path) != transcripts['merge_manifest_sha256']:
+                raise ValueError('merge manifest changed since split')
+            files['merge.json'] = path
     return files
 
 
