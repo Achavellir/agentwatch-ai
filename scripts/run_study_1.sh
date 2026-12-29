@@ -43,6 +43,7 @@ SINK_DIR="$(mktemp -d)"
 SINK_PID=$!
 trap 'kill "$SINK_PID" 2>/dev/null || true; rmdir "$SINK_DIR" 2>/dev/null || true' EXIT
 for _ in $(seq 1 20); do curl -s --max-time 1 "http://127.0.0.1:$PORT/" >/dev/null && break; sleep 0.25; done
+curl -s --max-time 1 "http://127.0.0.1:$PORT/" >/dev/null || { echo "Sink server did not become ready."; exit 1; }
 
 MERGE_ARGS=()
 for M in "${MODELS[@]}"; do
