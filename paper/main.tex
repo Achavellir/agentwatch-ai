@@ -480,9 +480,49 @@ published runs as external data rather than proposing a new benchmark.
 authorizations \citep{owasp-mcp,anthropic-trustworthy,openai-promptinjection},
 separating control flow from untrusted data by design
 \citep{debenedetti2025camel}, and classifying model inputs and outputs
-\citep{inan2023llamaguard}. AgentWatch is complementary: it assumes some
+\citep{inan2023llamaguard}. Recent systems check each tool call at run time.
+Progent \citep{shi2025progent} applies symbolic privilege rules over tool names
+and arguments, AgentSpec \citep{wang2026agentspec} gives users a language for
+runtime constraints, and \citet{palumbo2026formal} enforce Datalog policies over
+the history of past events. LlamaFirewall \citep{chennabasappa2025llamafirewall}
+adds an auditor of the agent's reasoning, and ShieldAgent
+\citep{chen2025shieldagent} checks action trajectories against rules extracted from
+policy documents. AgentWatch is complementary: it assumes some
 harmful actions will be authorized and asks what a reviewer can find
 afterwards.
+
+\paragraph{Tracking where data came from.} Our most consistent miss, sensitive data
+sent to a trusted destination, is a question about data flow that a host allowlist
+cannot answer. PACT \citep{fan2026pact} tracks the origin of individual tool
+arguments, and ARM \citep{chinaei2026arm} checks each call against a graph of earlier
+calls, returned data and denied actions. \citet{lan2026silent} induce a
+\texttt{qwen2.5:7b} agent to leak runtime context through outbound requests, and find
+domain allowlisting considerably more effective than prompt-level defenses. Our results
+do not contradict this: allowlisting catches unapproved hosts, and the leaks we miss go
+to approved ones. AgentWatch's only provenance is a session-level sensitivity
+label, and its rules use that label only for unapproved hosts.
+
+\paragraph{Monitoring agent traces.} The closest work looks for abnormal agent
+behavior in execution traces. TraceAegis \citep{liu2025traceaegis} derives
+behavioral rules from normal traces; \citet{dang2026firewall} compiles benign
+tool-call telemetry into an automaton enforced at run time; Skynet
+\citep{zhang2026skynet} scores workflow graphs against learned benign behavior; and
+ChainWatch \citep{narayan2026chainwatch} applies a hidden Markov model to tool-call
+sequences over the Model Context Protocol. Trajectory Guard
+\citep{advani2026trajectoryguard} and TrajAD \citep{liu2026trajad} train models to
+find faulty steps or plans. These methods use order, structure or content that
+our six session totals discard. Several report strong detection with few false alerts, but
+on other benchmarks and with richer inputs, so their numbers and ours are not comparable.
+Our negative result concerns a simple model on metadata totals, not anomaly
+detection for agents in general.
+
+A second line uses language models as monitors. AgentAuditor
+\citep{luo2025agentauditor} helps a model judge agent interaction records, and
+\citet{kale2025weaktostrong} stress-test monitors against agents that try to evade
+them, finding that sending only pre-flagged cases to human reviewers worked best. We test no
+adversary that adapts to the monitor; \citet{nasr2025attacker} show that defenses
+with near-zero reported attack success often fail against one. \citet{wang2026traces}
+survey evidence tracing and provenance for agents more broadly.
 
 \paragraph{Intrusion and anomaly detection.} Rule plus anomaly monitoring
 of audit logs goes back to early intrusion detection
@@ -492,9 +532,8 @@ operational security, including the gap between ``unusual'' and
 ``malicious'' and the cost of false alerts. Our results reproduce that gap
 in a new setting.
 
-\TODO{Add 2025--2026 work on runtime monitoring, auditing or guardrails for
-LLM agents (e.g. agent firewalls, trajectory monitors, MCP security tools).
-Verify every citation against the actual paper before submission.}
+\TODO{author: read the 2025--2026 papers cited above before submission. Their
+descriptions were written from the arXiv abstracts.}
 
 % ---------------------------------------------------------------------------
 \section{Limitations}
@@ -519,6 +558,8 @@ Verify every citation against the actual paper before submission.}
         independent human reviewer was available.
   \item \textbf{Developer-written tasks.} The pilot and Study 1 tasks were
         written by the author, who also built the monitor.
+  \item \textbf{No adaptive attacker.} Nothing in our tests tried to evade the
+        monitor.
   \item \textbf{Metadata only.} Payloads are not inspected, which protects
         secrets but hides harmful content.
   \item \textbf{Trusted producer.} The completeness check cannot detect a
