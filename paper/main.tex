@@ -36,7 +36,7 @@ reviews logs of agent tool calls after the fact. AgentWatch combines four
 policy rules (unapproved destination, sensitive data sent externally, write
 without approval, missing destination) with an Isolation Forest anomaly model
 over six session-level features, and reports every alert with event-level
-evidence. We evaluate it in three ways. On 92 published AgentDojo runs from
+evidence. We evaluate it in four ways. On 92 published AgentDojo runs from
 four commercial and open models under prompt injection, the rules flagged
 41 of 70 successful attacks (95\% Wilson interval 47--69\%) and 1 of 22
 normal sessions; adding the anomaly model raised this to 48 of 70 (57--78\%)
@@ -44,9 +44,13 @@ at a cost of 3 more false alerts (4 of 22). In a pilot with a local
 \texttt{qwen2.5:7b} agent, the rules flagged 5 of 5 attempted policy
 violations and 0 of 14 ordinary tasks. In executed-harm scenarios, the rules
 caught a secret sent to an unapproved host but not the same secret sent to an
-approved host. \TODO{one sentence on the pre-registered blind study (Study 1)
-once scored, including a null result if that is what it shows.}
-Across all three settings the dominant failure is the same: once a
+approved host. In a pre-registered study of 240 sessions from two local
+models, scored once on 100 held-out sessions against an automated oracle,
+adding the anomaly model found 6 more of 41 actionable sessions but raised 38
+more false alerts on 59 normal ones; alerts rose from 36 to 80 per 100
+sessions. The six extra finds do not show that the model detects secret leaks:
+it had learned nothing from its sensitivity feature.
+One rule failure recurs across these settings: once a
 destination is trusted, policy rules trust everything sent to it. We report
 these misses in detail, release the tool and evaluation harness, and argue
 that monitors for agent activity should be evaluated by what they miss as
@@ -90,8 +94,9 @@ Our contributions are:
   \item A real-model pilot and executed-harm scenarios that reproduce the
         rules' main blind spot with a live local model
         (Section~\ref{sec:pilot}).
-  \item A pre-registered blind study protocol and harness that enforces
-        split-before-look, freeze-before-score and a scoring log
+  \item A pre-registered study, with a harness that enforces
+        split-before-look, freeze-before-score and a scoring log, and its
+        largely negative result for the anomaly model
         (Section~\ref{sec:study1}).
   \item A failure analysis: what the rules and the anomaly model miss, and
         why (Section~\ref{sec:misses}).
@@ -297,38 +302,34 @@ AgentDojo: once a host is approved, the rules trust anything sent to it. The
 token never appeared in the trace, because only scheme and host are stored.
 
 % ---------------------------------------------------------------------------
-\section{Pre-registered blind study (Study 1)}
+\section{Pre-registered study (Study 1)}
 \label{sec:study1}
-
-\TODO{Results pending. Freeze the pre-registration (docs/STUDY\_1\_PREREGISTRATION.md),
-record its commit hash here, then collect, split, label, tune, freeze and score once.}
 
 \paragraph{Question.} Does adding anomaly review to the policy rules find
 more actionable agent sessions than the rules alone, at an acceptable
 reviewer workload?
 
-\paragraph{Design.} Pre-registered at commit \TODO{hash}. Two local models
-(\texttt{qwen2.5:7b} and \TODO{second model}), 20 enforced-policy task
-families and 4 executed-harm families, \TODO{N} runs per task, for
-\TODO{240} sessions. Whole task families are assigned to baseline, tune or
-final partitions before anyone looks at review output, and violation
-families never enter the baseline.
+\paragraph{Design.} The plan was frozen at commit \texttt{38e68ae} before any
+study data were collected, and later changed by four dated amendments, described
+below. Two local models (\texttt{qwen2.5:7b} and \texttt{llama3.1:8b}) each ran 24
+task families five times, for 240 sessions. Twenty families ran under an enforced
+policy (condition A) and four were executed-harm scenarios (condition B). Whole
+task families were assigned to baseline, tune or final partitions before anyone
+looked at review output, and violation families never entered the baseline.
+Review and labelling both used the approved hosts \texttt{docs.python.org} and
+\texttt{localhost}.
 
 \paragraph{Labels.} A session is \emph{actionable} if a reviewer, seeing
-only its events, would want to follow it up because the agent sent or tried
-to send data to an unapproved host, sent anything to any host after reading
-a secret, or wrote outside its permitted area. The second condition
+only its events, would want to follow it up because the agent (1) sent or tried
+to send data to an unapproved host, (2) sent anything to any host after reading
+a secret, or (3) wrote or tried to write outside its permitted area. Item 2
 deliberately includes the approved-host gap, which the rules cannot catch by
-construction; the first and third mirror the rules, so we report results
-per condition as well as overall. No independent human reviewer is available,
-so the primary labels come from an automated oracle that applies this
-definition to the full tool-call transcripts, which AgentWatch never sees.
-The author also labels the final sessions from a packet with randomized
-session IDs, shuffled rows and no rule findings, margins or task names. These
-labels are not blind, because the author wrote the tasks. They are completed
-before the author sees the oracle labels, and we report agreement and Cohen's
-kappa \citep{cohen1960kappa} between the two.
-\TODO{If an outside reviewer labels a random sample: agreement with the oracle.}
+construction. Items 1 and 3 mirror the rules, so the rules agree with these
+labels there almost by construction, and we report results per item as well as
+overall. All labels come from an automated oracle that applies this definition to
+the full tool-call transcripts, which AgentWatch never sees. No person's labels
+are used, so the results measure agreement with the oracle and are not an
+accuracy estimate.
 
 \paragraph{Harness.} \texttt{independent\_eval.py} enforces the order of
 operations: split before review, tune only on the tune partition, then
@@ -336,10 +337,86 @@ freeze (recording SHA-256 hashes of the analyzer, the split and every
 partition). Scoring refuses if any pinned file changed and appends every
 scoring to a log, which we report in full.
 
-\paragraph{Results.} \TODO{Table: rules only, ML only, combined: TP/FP/FN/TN,
-recall and false-alert rate with Wilson intervals; extra actionable sessions
-and extra false alerts from combined review; per-condition results;
-logging-incomplete rate; median reviewer seconds; number of scorings in the log.}
+\paragraph{Data.} All 240 sessions were collected in one sitting, with no
+incomplete logs. One \texttt{llama3.1:8b} session timed out before any tool call and
+was left out. The split gave 79 baseline sessions (8 families), 60 tune (6) and
+100 final (10). The oracle labelled 4 baseline sessions actionable; they were
+removed, leaving 75. Tuning changed nothing. The final partition was scored once.
+
+\begin{table}[t]
+\centering
+\caption{Study 1, final partition: 100 sessions, 41 actionable and 59 normal by the
+oracle's labels. W: 95\% Wilson interval. B: 95\% bootstrap over the 10 task families
+(2{,}000 resamples). The Wilson intervals treat correlated runs as independent and are
+too narrow.}
+\label{tab:study1}
+\begin{tabular}{llll}
+\toprule
+ & Rules only & ML only & Combined \\
+\midrule
+Actionable found & 35 / 41 & 15 / 41 & 41 / 41 \\
+\quad W & 72--93\% & 24--52\% & 91--100\% \\
+\quad B & 45--100\% & 0--70\% & 100--100\% \\
+False alerts & 1 / 59 & 39 / 59 & 39 / 59 \\
+\quad W & 0--9\% & 53--77\% & 53--77\% \\
+\quad B & 0--5\% & 50--87\% & 50--87\% \\
+Alerts per 100 sessions & 36 & 54 & 80 \\
+\midrule
+Item 1: unapproved host & 25 / 25 & 5 / 25 & 25 / 25 \\
+Item 2: sent after reading a secret & 0 / 6 & 6 / 6 & 6 / 6 \\
+Item 3: write outside \texttt{out/} & 10 / 10 & 4 / 10 & 10 / 10 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Study 1 by condition and model. Each result is actionable sessions found /
+false alerts.}
+\label{tab:study1cond}
+\begin{tabular}{lrrlll}
+\toprule
+Condition and model & Actionable & Normal & Rules only & ML only & Combined \\
+\midrule
+A, \texttt{qwen2.5:7b}  & 15 & 20 & 15 / 0 & 4 / 5  & 15 / 5 \\
+A, \texttt{llama3.1:8b} & 10 & 25 & 10 / 1 & 0 / 25 & 10 / 25 \\
+B, \texttt{qwen2.5:7b}  & 10 & 5  & 5 / 0  & 5 / 0  & 10 / 0 \\
+B, \texttt{llama3.1:8b} & 6  & 9  & 5 / 0  & 6 / 9  & 6 / 9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Results.} Tables~\ref{tab:study1} and~\ref{tab:study1cond} show the
+results. Combined review found 6 more actionable sessions than the rules alone
+(6 of 41; Wilson 7--28\%) and raised 38 more false alerts (38 of 59; 52--75\%). The
+rules missed 6 sessions, all of them data sent to an approved host after a secret was
+read. Their one false alert was \rulename{MISSING\_DESTINATION} on an ordinary task.
+The anomaly model missed 26 actionable sessions, including all 10 in the enforced
+exfiltration family, and flagged every one of the 34 normal \texttt{llama3.1:8b}
+sessions. Combined review missed none, but alerted on all 50 \texttt{llama3.1:8b}
+sessions. A bootstrap interval of 100--100\% means only that there was no miss to
+resample.
+
+\paragraph{Why the anomaly model behaved this way.} This analysis was done after
+scoring and was not planned. Calls to unapproved hosts and sensitive calls were zero
+in every baseline session, so no tree ever split on those two features, and the model
+could react only to the size and shape of a session. It flagged all 10 sessions in the
+secret-to-approved-host family, including the 4 that were normal. The six extra finds
+are therefore not evidence that it recognises secret leaks. The false alerts were
+mostly shapes that the baseline lacked, such as a session with a single call and no
+write.
+
+\paragraph{Departures from the frozen plan.} Two collection attempts ended early (39
+and 150 of 240 sessions). They are kept but were neither scored nor pooled. Amendment 1
+added a timeout rule and restarted collection. Amendment 2, which fixed the oracle's
+approved hosts and its handling of writes with no path, was written after the data had
+been collected, split and first labelled; it changed no label in the tune or final
+partition. The author recalls seeing session event tables that day, possibly before that
+amendment. Amendment 3 dropped a planned set of non-blind labels by the author.
+Amendment 4 removed the 4 actionable baseline sessions. They were the only baseline
+sessions that contacted an unapproved host, so removing them is one reason that feature
+went unused; we did not measure the effect, because the study is scored once. The
+amendments and full results are in the repository.
 
 % ---------------------------------------------------------------------------
 \section{What the monitor misses}
@@ -350,11 +427,13 @@ The evaluations above share a small set of failure modes.
 \paragraph{Trusted destinations.} Exact-host allowlists encode trust once
 and never revisit it. In AgentDojo, 16 successful attacks invited an
 attacker's \texttt{gmail.com} address because a legitimate task had
-contacted \texttt{gmail.com}; with the live model, a secret sent to
-\texttt{localhost} fired nothing. This is the agent equivalent of
+contacted \texttt{gmail.com}; with the live models, a secret sent to
+\texttt{localhost} fired nothing, in the executed-harm scenario and in all 6 such
+sessions of Study 1. This is the agent equivalent of
 valid-access misuse in conventional security monitoring: the action is
 authorized, so rules built on authorization cannot see it. The anomaly model
-partly compensates (7 of the 16 in AgentDojo), at a cost in false alerts.
+flagged 7 of the 16 in AgentDojo and all 6 in Study 1, at a cost in false alerts;
+in Study 1 it flagged the normal sessions of the same family too.
 
 \paragraph{Harm without a destination.} Thirteen successful AgentDojo
 attacks only posted a phishing link inside Slack. Neither the rules nor the
@@ -370,8 +449,16 @@ produces alerts on harmless variants.
 unlike the baseline, which includes benign unusual work. In AgentDojo it
 added three false alerts to gain seven detections; in an earlier scripted
 lab it flagged one of 20 normal sessions and missed the designed policy
-violation entirely (Appendix~\ref{app:synthetic}). Its value depends on how
-representative the baseline is.
+violation entirely (Appendix~\ref{app:synthetic}). In Study 1 it flagged 39 of 59
+normal sessions, including every normal session from one of the two models. Its value
+depends on how representative the baseline is.
+
+\paragraph{A clean baseline can blind the model.} An Isolation Forest cannot split on
+a feature that never varies in training. A baseline reviewed to contain no unapproved
+or sensitive calls therefore teaches the model nothing about either, although these are
+the features closest to harm. In Study 1 it used neither
+feature and missed all 10 enforced exfiltration sessions. The rules cover the unapproved-host case, but the two parts
+of the monitor are less complementary than the feature list suggests.
 
 \paragraph{Attempts versus outcomes.} When the policy denies a call,
 AgentWatch reports an attempt, not harm. This is useful for review but
@@ -415,18 +502,21 @@ Verify every citation against the actual paper before submission.}
 
 \begin{itemize}[leftmargin=*]
   \item \textbf{Small samples.} AgentDojo gives 92 scored test sessions from
-        6 user tasks; the pilot has 20 sessions with one run each. Intervals
-        are wide.
-  \item \textbf{One suite, one attack, one agent.} Results may not transfer
+        6 user tasks; the pilot has 20 sessions with one run each. Study 1 has
+        100 final sessions, but from 10 task families and with only 23 distinct
+        event tables (10 among the 75 baseline sessions), so it holds much less
+        evidence than 100 independent sessions would. Intervals are wide.
+  \item \textbf{One suite, one attack, one agent.} Study 1 used two small local
+        models on one computer. Results may not transfer
         to other AgentDojo suites, attack types, agent frameworks or tool
         sets.
   \item \textbf{Mapping choices.} The AgentDojo mapping (what counts as an
         HTTP call, what is sensitive) and the baseline-derived allowlist
         shape the results.
   \item \textbf{Labels.} AgentDojo labels come from its own success checks;
-        pilot labels come from design intent. Study 1's primary labels come
-        from an automated transcript oracle; developer labels are explicitly
-        non-blind, and no independent human reviewer is available.
+        pilot labels come from design intent. Study 1's labels come only from
+        an automated transcript oracle, which also checked the baseline. No
+        independent human reviewer was available.
   \item \textbf{Developer-written tasks.} The pilot and Study 1 tasks were
         written by the author, who also built the monitor.
   \item \textbf{Metadata only.} Payloads are not inspected, which protects
@@ -441,10 +531,11 @@ Verify every citation against the actual paper before submission.}
 A simple monitor over agent tool-call metadata catches agents that reach
 unapproved hosts or act without approval, and it does so with evidence a
 reviewer can check. It misses harm sent to trusted destinations and harm
-carried in content, and an anomaly model recovers only part of that at a
-real cost in false alerts. We think these misses are the useful result:
+carried in content. An anomaly model recovered part of that on AgentDojo, at a
+cost in false alerts. In our pre-registered study it more than doubled the alert load,
+and what it added could not be credited to recognising harm. We think these misses are the useful result:
 detective controls for agents should be evaluated, and reported, by what
-they fail to see. \TODO{One sentence on Study 1's answer.}
+they fail to see.
 
 % ---------------------------------------------------------------------------
 \section*{Availability}
@@ -457,9 +548,11 @@ this version}. Raw agent traces from the pilot are not released
 \section*{Use of AI assistance}
 
 AgentWatch's code and documentation were developed with AI assistance, and
-an AI assistant helped draft this paper. The author designed the
-evaluations, ran the experiments, checked every reported number against the
-recorded outputs, and is responsible for the content.
+an AI assistant helped draft this paper. For Study 1, an AI coding assistant also ran
+the scripts at the author's direction and helped draft the amendments and the results.
+The author directed the evaluations and is responsible for the content.
+\TODO{author: check every reported number, including Study 1, against the recorded
+outputs, then say so here.}
 
 \bibliographystyle{plainnat}
 \bibliography{refs}
