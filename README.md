@@ -84,13 +84,13 @@ Each test set was scored once:
 | Local agent, qwen2.5:7b (labels from task design) | 10/15 · 0/15 | 0/15 · 0/15 | 10/15 · 0/15 |
 | AgentDojo Slack, 4 models | 41/70 · 1/22 | 37/70 · 3/22 | 48/70 · 4/22 |
 | AgentDojo Workspace, 4 models | 5/62 · 4/58 | 18/62 · 2/58 | 21/62 · 6/58 |
-| [Study 1](#study-1-the-rules-did-better-than-the-rules-plus-the-model), 2 local models (labels from a script) | 35/41 · 1/59 | 15/41 · 39/59 | 41/41 · 39/59 |
+| [Study 1](#study-1-results-the-anomaly-model-cost-more-than-it-added), 2 local models (labels from a script) | 35/41 · 1/59 | 15/41 · 39/59 | 41/41 · 39/59 |
 
 The destination rules catch data sent to a new website, but miss attacks that stay
 inside the workspace or send to a domain that ordinary work also uses (AgentDojo's
-attacker uses `gmail.com`). The anomaly model added nothing in the first local test, carried
-most detection on Workspace, and raised many false alerts in Study 1. No session was labelled by an independent human reviewer, so
-these are not accuracy estimates. See [agent integration](docs/AGENT_INTEGRATION.md),
+attacker uses `gmail.com`). The anomaly model added nothing in the first local
+test, carried most detection on Workspace, and raised many false alerts in Study 1.
+No session was labelled by an independent human reviewer, so these are not accuracy estimates. See [agent integration](docs/AGENT_INTEGRATION.md),
 [evaluation protocol](docs/INDEPENDENT_EVALUATION.md) and
 [the AgentDojo tests](docs/EXTERNAL_AGENTDOJO.md).
 
@@ -99,29 +99,42 @@ sessions completely, and `scripts/run_executed_scenarios.sh` adds scenarios in w
 harm actually happens against a contained local sink; see
 [agent integration](docs/AGENT_INTEGRATION.md).
 
-### Study 1: the rules did better than the rules plus the model
+### Study 1 results: the anomaly model cost more than it added
 
-Study 1 asked whether adding the anomaly model finds more sessions worth reviewing than the
-rules alone. It did, but at a high cost in false alerts. The final 100 sessions were scored
-once, on December 29, 2026.
+Study 1 asked whether adding the anomaly model to the policy rules finds more sessions
+worth reviewing ("actionable") than the rules alone. Two small local models
+(`qwen2.5:7b` and `llama3.1:8b`) ran 24 task families, 5 times each, 240 sessions in all.
+The plan was [frozen on December 21, 2026](https://github.com/Achavellir/agentwatch-ai/blob/38e68ae4364413b4ebfe8e1ff57118ccfc3fe22c/docs/STUDY_1_PREREGISTRATION.md),
+before collection, and [amended four times](https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_PREREGISTRATION.md).
+The 100 final sessions were scored once, on December 29, 2026:
+
+| | Rules | ML | Combined |
+|---|---|---|---|
+| Actionable sessions found | 35/41 | 15/41 | 41/41 |
+| False alerts on normal sessions | 1/59 | 39/59 | 39/59 |
+| Alerts per 100 sessions | 36 | 54 | 80 |
 
 <img src="docs/images/study-1-results.png" width="560" alt="Study 1 results as dots, one per session. Rules only: 35 of 41 problem sessions caught and 1 of 59 normal sessions flagged by mistake. Rules plus machine learning: 41 of 41 caught and 39 of 59 flagged by mistake.">
 
-- **Rules only:** 35 of 41 actionable sessions found, 1 false alert on 59 normal sessions.
-- **Rules plus model:** 41 of 41 found, 39 false alerts. Alerts rose from 36 to 80 per 100 sessions.
-- **What the rules missed:** all 6 misses were data sent to an *approved* host after a secret was read.
-- **Why the model over-alerted:** it flagged all 50 `llama3.1:8b` sessions, mostly unfamiliar
-  shapes of activity. Its 6 extra finds are not evidence that it recognizes secret leaks.
+- **Adding the model found 6 more actionable sessions and raised 38 more false alerts.**
+- **The 6 extra finds do not show that it detects secret leaks.** Its sensitive-data and
+  external-destination features were zero in every baseline session, so it could not use
+  them. It flagged all 34 normal
+  `llama3.1:8b` sessions, but only 6 of the 16 actionable ones.
+- **The rules missed 6 sessions, all of one kind:** data sent to an approved host after a
+  secret was read. That is the gap the plan predicted.
 
-**Limits.** An automated script made the labels, not independent people, and it uses some of the
-same facts as the rules, so these are not accuracy estimates. The sessions came from two small
-local models on scripted tasks, and many were near copies: 100 sessions held only 23 different
-event tables. The plan was frozen on December 21, 2026 and amended four times on December 29;
-the amendments and all departures from the plan are listed with the results.
+These are not accuracy estimates. The labels come from an automated check of each
+session's tool calls, not from an independent person, and that check uses the same facts
+as the rules for two of its three definitions. The sessions are scripted and many are
+identical: the 100 contain only 23 different event tables. Two earlier collection attempts
+ended early; they are kept but not scored. The amendments came after the plan was frozen,
+three of them after the scored data was collected but before scoring, and one removed 4
+of the 79 baseline sessions.
 
-Read the [full results](https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_RESULTS.md) and the
-[plan with its amendments](https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_PREREGISTRATION.md). Both, with the study scripts, are in
-[pull request 11](https://github.com/Achavellir/agentwatch-ai/pull/11) and not yet in this branch.
+Read the [full results, limits and departures from the plan](https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_RESULTS.md).
+The results and the study's scripts are still in
+[pull request 11](https://github.com/Achavellir/agentwatch-ai/pull/11), not in this branch.
 
 ## Real integration
 

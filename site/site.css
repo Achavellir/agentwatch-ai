@@ -48,7 +48,7 @@ canvas{position:absolute;right:0;top:0;width:62%;height:100%}
 .band>*{max-width:1240px;margin-inline:auto}
 .band>p{max-width:1240px}
 .lead{font-size:19px}
-.tests{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-block:36px 30px}
+.tests{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-block:36px 30px}
 .tests h3 small{display:block;font:400 15px/1.4 "Instrument Sans",system-ui,sans-serif;letter-spacing:0;color:var(--mute);margin-top:6px}
 .tests h4{font-size:15px;font-weight:600;margin:20px 0 6px}
 .row{display:grid;grid-template-columns:78px minmax(0,1fr) 54px;gap:10px;align-items:center;font-size:15px;padding:3px 0}
