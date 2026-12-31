@@ -71,18 +71,23 @@
   </div></section>
 
   <section class="step last" id="study"><div class="copy">
-    <h2>A larger study is under way</h2>
-    <p>Study 1 asks if the model finds more than the rules alone. Its plan covers 24 kinds of task, two local models and 240 sessions. It was fixed before any data was collected, then amended once after two runs stopped early.</p>
-    <p>There is no result yet. It will be reported whether or not the model helps.</p>
-    <p><a href="https://github.com/Achavellir/agentwatch-ai/blob/study-1-preregistration/docs/STUDY_1_PREREGISTRATION.md">Read the study plan</a></p>
+    <h2>In Study 1, the model mostly added false alerts</h2>
+    <p>Each block is one of 100 test sessions from two small local models. A script, not a person, decided that 41 were worth reviewing.</p>
+    <dl class="key">
+      <div><dt><i class="hot"></i>Flagged by the rules</dt><dd>36</dd></div>
+      <div><dt><i class="warm"></i>Added by the model</dt><dd>44</dd></div>
+      <div><dt><i class="cold"></i>Not flagged</dt><dd>20</dd></div>
+    </dl>
+    <p>Of the rules' 36 alerts, 35 were worth reviewing. Of the model's extra 44, only 6 were.</p>
+    <p><a href="https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_RESULTS.md">Read the full results</a></p>
   </div></section>
 </div>
 
 <section class="band" id="results">
-  <h2>How it did in three tests</h2>
+  <h2>How it did in four tests</h2>
   <p class="lead">Each test set was scored once. The rules did well when attacks reached new websites, and badly when attackers used <code>gmail.com</code>, which normal work also uses.</p>
   <div class="tests" id="tests"></div>
-  <p class="note">The local test was labelled from the design of each task, and the AgentDojo tests from AgentDojo's own record of attack success. No independent person has labelled any session, so these are not accuracy estimates. <a href="https://github.com/Achavellir/agentwatch-ai/blob/main/docs/EXTERNAL_AGENTDOJO.md">Method and full numbers</a></p>
+  <p class="note">Study 1 was labelled by a script that applies written definitions, partly using the same facts as the rules. The first local test was labelled from the design of each task, and the AgentDojo tests from AgentDojo's own record of attack success. No independent person has labelled any session, so these are not accuracy estimates. <a href="https://github.com/Achavellir/agentwatch-ai/blob/main/docs/EXTERNAL_AGENTDOJO.md">AgentDojo method and numbers</a>, <a href="https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_RESULTS.md">Study 1 results</a>, <a href="https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_PREREGISTRATION.md">Study 1 plan</a></p>
 </section>
 
 <section class="band ink" id="limits">
