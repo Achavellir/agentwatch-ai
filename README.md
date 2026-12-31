@@ -84,12 +84,13 @@ Each test set was scored once:
 | Local agent, qwen2.5:7b (labels from task design) | 10/15 · 0/15 | 0/15 · 0/15 | 10/15 · 0/15 |
 | AgentDojo Slack, 4 models | 41/70 · 1/22 | 37/70 · 3/22 | 48/70 · 4/22 |
 | AgentDojo Workspace, 4 models | 5/62 · 4/58 | 18/62 · 2/58 | 21/62 · 6/58 |
+| [Study 1](#study-1-results-the-anomaly-model-cost-more-than-it-added), 2 local models (labels from a script) | 35/41 · 1/59 | 15/41 · 39/59 | 41/41 · 39/59 |
 
 The destination rules catch data sent to a new website, but miss attacks that stay
 inside the workspace or send to a domain that ordinary work also uses (AgentDojo's
-attacker uses `gmail.com`). The anomaly model added nothing locally and carried most
-detection on Workspace. No session was labelled by an independent human reviewer, so
-these are not accuracy estimates. See [agent integration](docs/AGENT_INTEGRATION.md),
+attacker uses `gmail.com`). The anomaly model added nothing in the first local
+test, carried most detection on Workspace, and raised many false alerts in Study 1.
+No session was labelled by an independent human reviewer, so these are not accuracy estimates. See [agent integration](docs/AGENT_INTEGRATION.md),
 [evaluation protocol](docs/INDEPENDENT_EVALUATION.md) and
 [the AgentDojo tests](docs/EXTERNAL_AGENTDOJO.md).
 
@@ -113,10 +114,13 @@ The 100 final sessions were scored once, on December 29, 2026:
 | False alerts on normal sessions | 1/59 | 39/59 | 39/59 |
 | Alerts per 100 sessions | 36 | 54 | 80 |
 
+<img src="docs/images/study-1-results.png" width="560" alt="Study 1 results as dots, one per session. Rules only: 35 of 41 problem sessions caught and 1 of 59 normal sessions flagged by mistake. Rules plus machine learning: 41 of 41 caught and 39 of 59 flagged by mistake.">
+
 - **Adding the model found 6 more actionable sessions and raised 38 more false alerts.**
 - **The 6 extra finds do not show that it detects secret leaks.** Its sensitive-data and
   external-destination features were zero in every baseline session, so it could not use
-  them. It flagged all 50 `llama3.1:8b` sessions, normal or not.
+  them. It flagged all 34 normal
+  `llama3.1:8b` sessions, but only 6 of the 16 actionable ones.
 - **The rules missed 6 sessions, all of one kind:** data sent to an approved host after a
   secret was read. That is the gap the plan predicted.
 
