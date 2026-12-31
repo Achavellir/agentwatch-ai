@@ -158,10 +158,13 @@
           o.p.y += after * 0.8;
         }
       } },
-      // 24 kinds of task x 10 runs, none of them scored.
-      { eye: [12, 21, 26], look: [0, 0, 0], place(i, t, o) {
-        const wave = Math.sin(t * 0.9 + (i % 24) * 0.35) * 0.12;
-        out(o, (i % 24 - 11.5) * 0.98, 0.5 + wave, (Math.floor(i / 24) - 4.5) * 1.25, 0.78, COLOUR.pale);
+      // Study 1, 100 scored sessions: 36 flagged by rules, 44 more by the model, 20 not flagged.
+      { eye: [13, 15, 20], look: [0, 0.8, 0], place(i, t, o) {
+        if (i >= 100) return hide(o, i);
+        const x = (i % 10 - 4.5) * 1.35, z = (Math.floor(i / 10) - 4.5) * 1.35;
+        if (i < 36) out(o, x, 2.1, z, 1.15, COLOUR.hot);
+        else if (i < 80) out(o, x, 1.3, z, 1.15, COLOUR.warm);
+        else out(o, x, 0.58, z, 1.15, COLOUR.cold);
       } },
     ];
 
