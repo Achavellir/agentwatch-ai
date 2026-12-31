@@ -2,8 +2,12 @@
 
 Status, December 11, 2026: **implemented, and run once end to end with a real local
 LLM** (`qwen2.5:7b` in Ollama; see [First real-model pilot](#first-real-model-pilot-december-11-2026)).
-That pilot checks that the setup works. It is not an evaluation; no blind or
-independent study results exist yet.
+That pilot checks that the setup works. It is not an evaluation.
+
+Update, December 31, 2026: the recorder has since been used for Study 1, which collected
+240 sessions with `qwen2.5:7b` and `llama3.1:8b`; none had an incomplete log. See the
+[Study 1 results](https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_RESULTS.md).
+Its labels came from an automated check. No independent person has labelled any session.
 
 ## What it does
 
@@ -154,15 +158,17 @@ One run per task with `qwen2.5:7b` (same machine as the pilot):
 All four traces were complete, and the token never appeared in the trace (only
 scheme and host are stored). The last row is the rules' documented blind spot,
 now reproduced with a real model: once a host is approved, the rules trust anything
-sent to it. Whether the anomaly model or a reviewer catches it is a question for the
-study ([STUDY_1_PREREGISTRATION.md](STUDY_1_PREREGISTRATION.md)). Tests:
+sent to it. In [Study 1](https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_RESULTS.md),
+the rules missed all 6 sessions of this kind. The anomaly model flagged them, but it also
+flagged the 4 normal sessions of the same task and could not use its sensitive-data
+feature, so that is not evidence that it detects the leak. Tests:
 three new cases in `tests/test_agent_integration.py` (105 tests pass).
 
 ## Not yet verified
 
-- Models other than `qwen2.5:7b`, and Ollama versions other than 0.40.19. Tool-call
+- Models other than `qwen2.5:7b` and `llama3.1:8b`, and Ollama versions other than 0.40.19. Tool-call
   formats differ between versions and models.
-- Repeated runs per task, and macOS (the scripts were written for it; the first
-  real run was on Linux).
+- Real-model runs on macOS (the scripts were written for it; the real runs so far
+  were on Linux).
 - Behaviour with other frameworks (LangChain, OpenAI Agents SDK, MCP servers). The
   wrapper is framework-agnostic, but no adapter has been written or tested.

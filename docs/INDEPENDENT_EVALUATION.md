@@ -1,10 +1,17 @@
 # Independent evaluation protocol
 
-Status, November 24, 2026: **harness implemented and tested on constructed test
-data. No study data has been collected and no results exist.** `evaluate.py` remains
-the frozen synthetic regression gate and is unchanged.
+Status, December 31, 2026: **this protocol has been used for Study 1, but no
+independent person has labelled any session.** Study 1 collected 240 sessions and scored
+the 100 in its final partition once, on December 29, 2026. Its labels came from an
+automated check of each session's tool calls, so its numbers are not accuracy estimates.
+`evaluate.py` remains the frozen synthetic regression gate and is unchanged.
 
-## Research question (open)
+In Study 1, adding the anomaly model to the rules found 6 more actionable sessions (41 of
+41, against 35 of 41 for the rules alone) and raised 38 more false alerts (39 of 59 normal
+sessions, against 1 of 59). See the
+[full results, limits and departures from the plan](https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_RESULTS.md).
+
+## Research question (still open with independent human labels)
 
 Does adding anomaly review to policy rules find more actionable sessions than rules
 alone, at a reviewer workload the developer would accept?
