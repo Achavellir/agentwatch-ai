@@ -179,8 +179,12 @@ were chosen after the results were seen.
 4. Amendment 4 removed four baseline sessions, so `split.json` still describes the original
    79-session baseline.
 5. What had been seen before Amendment 2 is uncertain. The developer's statement is in
-   Amendment 4. It does not say whether the oracle label files had been opened; that is
-   **not stated**. The scripts that made them did not display their totals.
+   Amendment 4. Asked on December 30, 2026, after scoring, whether they had opened either
+   oracle label file before 12:59 PM local time (18:59 UTC) on December 29, the developer
+   answered: "I don't remember if I opened them before 12:59 PM." It is therefore
+   **not known** whether the first oracle labels had been seen before Amendment 2. The
+   scripts that made them did not display their totals, and Amendment 2 changed no label in
+   the tune or final partition.
 6. The freeze does not pin the transcripts, because the split was made before that check
    existed. The final label file, made from them, is pinned above.
 7. The breakdowns by condition, item and task were made after scoring by running the frozen
