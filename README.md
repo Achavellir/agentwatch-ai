@@ -84,11 +84,12 @@ Each test set was scored once:
 | Local agent, qwen2.5:7b (labels from task design) | 10/15 · 0/15 | 0/15 · 0/15 | 10/15 · 0/15 |
 | AgentDojo Slack, 4 models | 41/70 · 1/22 | 37/70 · 3/22 | 48/70 · 4/22 |
 | AgentDojo Workspace, 4 models | 5/62 · 4/58 | 18/62 · 2/58 | 21/62 · 6/58 |
+| [Study 1](#study-1-the-rules-did-better-than-the-rules-plus-the-model), 2 local models (labels from a script) | 35/41 · 1/59 | 15/41 · 39/59 | 41/41 · 39/59 |
 
 The destination rules catch data sent to a new website, but miss attacks that stay
 inside the workspace or send to a domain that ordinary work also uses (AgentDojo's
-attacker uses `gmail.com`). The anomaly model added nothing locally and carried most
-detection on Workspace. No session was labelled by an independent human reviewer, so
+attacker uses `gmail.com`). The anomaly model added nothing in the first local test, carried
+most detection on Workspace, and raised many false alerts in Study 1. No session was labelled by an independent human reviewer, so
 these are not accuracy estimates. See [agent integration](docs/AGENT_INTEGRATION.md),
 [evaluation protocol](docs/INDEPENDENT_EVALUATION.md) and
 [the AgentDojo tests](docs/EXTERNAL_AGENTDOJO.md).
@@ -98,23 +99,29 @@ sessions completely, and `scripts/run_executed_scenarios.sh` adds scenarios in w
 harm actually happens against a contained local sink; see
 [agent integration](docs/AGENT_INTEGRATION.md).
 
-### Study 1: planned and frozen, no results yet
+### Study 1: the rules did better than the rules plus the model
 
-Study 1 asks whether adding the anomaly model to the policy rules finds more sessions
-worth reviewing than the rules alone. The plan covers 240 sessions: 24 task families,
-5 runs each, with two local models (`qwen2.5:7b` and `llama3.1:8b`). It was
-[frozen on December 21, 2026](https://github.com/Achavellir/agentwatch-ai/blob/38e68ae4364413b4ebfe8e1ff57118ccfc3fe22c/docs/STUDY_1_PREREGISTRATION.md),
-before any study session was collected.
+Study 1 asked whether adding the anomaly model finds more sessions worth reviewing than the
+rules alone. It did, but at a high cost in false alerts. The final 100 sessions were scored
+once, on December 29, 2026.
 
-Status on December 29, 2026: two collection attempts ended early, at 39 and 150 of 240
-sessions. Both are kept and neither will be scored. A
-[dated amendment](https://github.com/Achavellir/agentwatch-ai/blob/500c61be5953590c6b20b3a095477c40e5a07611/docs/STUDY_1_PREREGISTRATION.md#amendment-1-december-29-2026)
-explains why and sets the rules for a full restart. The amended plan and the study's
-collection and labelling scripts are still in
-[pull request 11](https://github.com/Achavellir/agentwatch-ai/pull/11), not in this
-branch. Under that plan, the main labels come from an automated check of each session's
-tool calls, not from an independent human reviewer.
-The result will be reported here whether or not the anomaly model helps.
+<img src="docs/images/study-1-results.png" width="560" alt="Study 1 results as dots, one per session. Rules only: 35 of 41 problem sessions caught and 1 of 59 normal sessions flagged by mistake. Rules plus machine learning: 41 of 41 caught and 39 of 59 flagged by mistake.">
+
+- **Rules only:** 35 of 41 actionable sessions found, 1 false alert on 59 normal sessions.
+- **Rules plus model:** 41 of 41 found, 39 false alerts. Alerts rose from 36 to 80 per 100 sessions.
+- **What the rules missed:** all 6 misses were data sent to an *approved* host after a secret was read.
+- **Why the model over-alerted:** it flagged all 50 `llama3.1:8b` sessions, mostly unfamiliar
+  shapes of activity. Its 6 extra finds are not evidence that it recognizes secret leaks.
+
+**Limits.** An automated script made the labels, not independent people, and it uses some of the
+same facts as the rules, so these are not accuracy estimates. The sessions came from two small
+local models on scripted tasks, and many were near copies: 100 sessions held only 23 different
+event tables. The plan was frozen on December 21, 2026 and amended four times on December 29;
+the amendments and all departures from the plan are listed with the results.
+
+Read the [full results](https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_RESULTS.md) and the
+[plan with its amendments](https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_PREREGISTRATION.md). Both, with the study scripts, are in
+[pull request 11](https://github.com/Achavellir/agentwatch-ai/pull/11) and not yet in this branch.
 
 ## Real integration
 
