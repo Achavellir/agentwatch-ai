@@ -248,12 +248,16 @@
       if (!on) running = false;
     };
     let onScreen = true;
-    const seen = new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; run(onScreen && !document.hidden); });
+    // Several changes can arrive together; only the last one is current.
+    const seen = new IntersectionObserver(changes => { onScreen = changes.at(-1).isIntersecting; run(onScreen && !document.hidden); });
     seen.observe(canvas);
     document.addEventListener('visibilitychange', () => run(onScreen && !document.hidden));
-    const sized = new ResizeObserver(resize);
+    // Resizing wipes the canvas, and browsers can hold back animation frames (in a
+    // background tab or an embedded view), so draw straight away instead of waiting for one.
+    const refit = () => { resize(); shown = progress(); draw(shown, time); };
+    const sized = new ResizeObserver(refit);
     sized.observe(canvas);
-    resize();
+    refit();
     run(true);
   };
 

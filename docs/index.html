@@ -109,7 +109,7 @@ footer a{color:var(--mute)}
 <header class="top">
   <button class="menu" id="menuBtn" aria-expanded="false" aria-controls="side">Menu</button>
   <a class="brand" href="#home"><svg viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="currentColor" stroke-width="2.5"/><circle cx="13" cy="13" r="4.5" fill="#ff4a1c"/></svg>AgentWatch</a>
-  <span class="ver">v0.3.0</span>
+  <span class="ver">v0.4.0</span>
   <label class="search"><span style="position:absolute;left:-9999px">Search docs</span><input id="q" type="search" placeholder="Search docs" autocomplete="off"></label>
   <a class="gh" href="https://github.com/Achavellir/agentwatch-ai">GitHub</a>
 </header>
@@ -158,7 +158,7 @@ footer a{color:var(--mute)}
     <div class="stat hot"><b>4 / 4</b><span>designed scenarios flagged (combined review)</span></div>
     <div class="stat"><b>0 / 40</b><span>normal sessions flagged by rules alone</span></div>
     <div class="stat"><b>5 / 40</b><span>normal sessions flagged by the ML score</span></div>
-    <div class="stat"><b>66</b><span>automated tests in v0.3.0</span></div>
+    <div class="stat"><b>110</b><span>automated tests</span></div>
   </div>
   <p class="note">All figures come from a frozen synthetic evaluation, not production data. One of the four scenarios is benign high-volume traffic, so "flagged" never means "attack confirmed". See <a href="#results">Synthetic results</a>.</p>
 
@@ -196,7 +196,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -c requirements-lock.txt .</code></pre>
   <p>The lock file pins exact versions of numpy, scipy, scikit-learn, joblib, cloudpickle and threadpoolctl.</p>
-  <p class="note warn">Known issue in v0.3.0: numpy 2.5.3 and scipy 1.18.1 have no Python 3.11 builds, so the locked install fails on 3.11. Use Python 3.12, or install without <code>-c requirements-lock.txt</code>. A fix with per-version pins is prepared and not yet released.</p>
+  <p class="note warn">The v0.3.0 release cannot do this locked install on Python 3.11, because two pinned packages have no 3.11 builds. Version 0.4.0 fixes this with separate pins for each Python version.</p>
   <h2 id="h-verify">Check the install</h2>
   <pre><code>python -m unittest discover -s tests -v
 python evaluate.py
@@ -289,9 +289,9 @@ python scripts/check_installed.py</code></pre>
 
 <section class="page" data-route="agents" data-title="Agent integration">
   <h1>Agent integration</h1>
-  <p class="note warn">In development. This code is not in v0.3.0. It has been run once with a real local model (qwen2.5:7b, 20-task pilot, December 11, 2026) as a setup check; no independent evaluation results exist yet.</p>
+  <p class="note warn">In development. Added in version 0.4.0. It was first run with a real local model on December 11, 2026 (qwen2.5:7b, 20-task pilot), then used to collect the 240 sessions of <a href="#protocol">Study 1</a>. No independent person has labelled any session.</p>
   <p class="lead">Record a tool call where it actually runs, with its outcome, and let your application decide what is approved.</p>
-  <pre><code><span class="c"># agent_tools.py (unreleased)</span>
+  <pre><code><span class="c"># agent_tools.py (version 0.4.0)</span>
 from agent_tools import PathPolicy, ToolRecorder
 
 policy = PathPolicy(root=workspace, writable_dirs=("out",),
@@ -332,7 +332,7 @@ with ToolRecorder("trace.jsonl", "run-1", policy) as rec:
 
 <section class="page" data-route="protocol" data-title="Independent study">
   <h1>Independent study</h1>
-  <p class="note warn">In development. The harness is built and tested on constructed data; no study data or results exist yet.</p>
+  <p class="note warn">In development. The harness has been used for Study 1, but no independent person has labelled any session.</p>
   <p class="lead">The question: does anomaly scoring find actionable sessions that rules miss, and is it worth the extra reviewer time?</p>
   <h2 id="h-steps">Order of operations</h2>
   <p><b>Split.</b> Whole task families go to baseline, tune or final, so related runs never straddle sets. Policy-violation families never train the baseline.</p>
@@ -344,6 +344,18 @@ with ToolRecorder("trace.jsonl", "run-1", policy) as rec:
 python independent_eval.py freeze --study private-data/study-1 --allow-domain docs.python.org
 python independent_eval.py score --study private-data/study-1 --labels final.csv --output results.json</code></pre>
   <p>Reported per mode: true and false positives, recall and false-alert rate with 95% Wilson intervals, alerts per reviewer, reviewer agreement, analyzer time and logging completeness.</p>
+  <h2 id="h-study1">Study 1 results (December 29, 2026)</h2>
+  <p>Two small local models ran 240 scripted sessions. The 100 in the final set were scored once: 41 actionable and 59 normal.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Mode</th><th class="n">Actionable found</th><th class="n">False alerts</th><th class="n">Alerts per 100</th></tr></thead>
+    <tbody>
+      <tr><td>Rules</td><td class="n">35 / 41</td><td class="n">1 / 59</td><td class="n">36</td></tr>
+      <tr><td>Anomaly score</td><td class="n">15 / 41</td><td class="n">39 / 59</td><td class="n">54</td></tr>
+      <tr><td>Combined</td><td class="n">41 / 41</td><td class="n">39 / 59</td><td class="n">80</td></tr>
+    </tbody>
+  </table></div>
+  <p>Adding the anomaly score found 6 more actionable sessions and raised 38 more false alerts. The rules missed only data sent to an approved host after a secret was read.</p>
+  <p>These are not accuracy estimates. An automated check made the labels, partly from the same facts the rules use, and many of the sessions are identical. <a href="https://github.com/Achavellir/agentwatch-ai/blob/a09b39f/docs/STUDY_1_RESULTS.md">Full results and limits</a></p>
 </section>
 
 <section class="page" data-route="cli" data-title="Command line">
@@ -380,7 +392,7 @@ python independent_eval.py score --study private-data/study-1 --labels final.csv
   <div class="scroll"><table>
     <thead><tr><th>Version</th><th>Changes</th><th class="n">Tests</th></tr></thead>
     <tbody>
-      <tr><td>Unreleased</td><td>Tool-call recorder with outcomes and completeness checks; local Ollama reference agent; independent study harness; per-Python-version lock pins</td><td class="n">84</td></tr>
+      <tr><td>0.4.0</td><td>Tool-call recorder with outcomes and completeness checks; local Ollama reference agent; independent study harness; AgentDojo converter and tests; per-Python-version lock pins</td><td class="n">109</td></tr>
       <tr><td>0.3.0</td><td>Real-site demo with automatic metadata recording</td><td class="n">66</td></tr>
       <tr><td>0.3.0</td><td>Local browser view with upload, filters, evidence and downloads</td><td class="n">60</td></tr>
       <tr><td>0.2</td><td>Installable command, rules-only mode, private reports, completion marker</td><td class="n">46</td></tr>
